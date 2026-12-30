@@ -29,15 +29,18 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.controltv.app.*
+import com.controltv.core.Brand
+import com.controltv.core.Feature
 import com.controltv.core.Key
 import kotlin.math.abs
 
-@Composable fun TouchTab(ui: UiState, model: AppModel, onSetup: () -> Unit) {
-    val ready = ui.pointer == PointerState.Ready
+@Composable fun TouchTab(ui: UiState, brand: Brand, model: AppModel, onSetup: () -> Unit) {
+    val needsSetup = brand == Brand.ANDROID && ui.pointer != PointerState.Ready
+    val ready = if (brand == Brand.ANDROID) !needsSetup else Feature.MOUSE in brand.features
     var wantsMouse by rememberSaveable { mutableStateOf(true) }
     val mouse = ready && wantsMouse
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth().background(Mist, CircleShape).border(Hairline, CircleShape).padding(4.dp)) {
+        if (ready || needsSetup) Row(Modifier.fillMaxWidth().background(Mist, CircleShape).border(Hairline, CircleShape).padding(4.dp)) {
             Mode("Mouse", Icons.Outlined.Mouse, mouse) { wantsMouse = true; if (!ready) onSetup() }
             Mode("Deslizar", Icons.Outlined.Swipe, !mouse) { wantsMouse = false }
         }
@@ -51,7 +54,7 @@ import kotlin.math.abs
                     )
                 }
             }
-            if (!ready) Surface(onSetup, Modifier.align(Alignment.TopCenter).padding(12.dp), shape = RoundedCornerShape(16.dp), color = Color.White, contentColor = Deep, border = Hairline) {
+            if (needsSetup) Surface(onSetup, Modifier.align(Alignment.TopCenter).padding(12.dp), shape = RoundedCornerShape(16.dp), color = Color.White, contentColor = Deep, border = Hairline) {
                 Text(
                     if (ui.pointer == PointerState.Connecting) "Conectando el mouse…" else "¿Quieres mover una flecha en la pantalla? Toca aquí para activar el mouse.",
                     Modifier.padding(14.dp), style = MaterialTheme.typography.labelLarge,

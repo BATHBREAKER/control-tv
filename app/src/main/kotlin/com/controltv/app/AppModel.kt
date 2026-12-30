@@ -11,20 +11,27 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.controltv.core.Adb
 import com.controltv.core.AdbNotApproved
+import com.controltv.core.Brand
 import com.controltv.core.ClosedAtOnce
+import com.controltv.core.Credentials
 import com.controltv.core.Identity
 import com.controltv.core.Key
+import com.controltv.core.LgTv
 import com.controltv.core.NoVoice
+import com.controltv.core.NotAllowed
 import com.controltv.core.NotPaired
 import com.controltv.core.Pairing
 import com.controltv.core.Pointer
 import com.controltv.core.Remote
+import com.controltv.core.SamsungTv
+import com.controltv.core.SmartTv
+import com.controltv.core.StreamApp
 import com.controltv.core.TvIdentityChanged
 import com.controltv.core.TvInfo
-import com.controltv.core.TvTls
 import com.controltv.core.Typing
 import com.controltv.core.Voice
 import com.controltv.core.WrongCode
+import com.controltv.core.wakeOnLan
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +50,8 @@ import java.net.ConnectException
 private const val TALK_LIMIT_S = 15
 
 enum class Link { CONNECTING, READY, RETRYING }
-enum class PairStep { REQUESTING, CODE, CHECKING }
+/** Android TV vincula con un código; LG y Samsung, aceptando un aviso en el televisor. */
+enum class PairStep { REQUESTING, CODE, CHECKING, APPROVE, REFUSED }
 
 sealed interface PointerState {
     data object Off : PointerState
@@ -77,11 +85,11 @@ data class UiState(
 )
 
 /** Apps con botón propio. [link] es el enlace que abre solo esa app; [id], su nombre interno en el TV. */
-enum class TvApp(val label: String, val id: String, val link: String) {
-    YOUTUBE("YouTube", "com.google.android.youtube.tv", "vnd.youtube://"),
-    NETFLIX("Netflix", "com.netflix.ninja", "netflix://"),
-    PRIME("Prime Video", "com.amazon.amazonvideo.livingroom", "https://app.primevideo.com"),
-    DISNEY("Disney+", "com.disney.disneyplus", "disneyplus://www.disneyplus.com"),
+enum class TvApp(val label: String, val id: String, val link: String, val stream: StreamApp) {
+    YOUTUBE("YouTube", "com.google.android.youtube.tv", "vnd.youtube://", StreamApp.YOUTUBE),
+    NETFLIX("Netflix", "com.netflix.ninja", "netflix://", StreamApp.NETFLIX),
+    PRIME("Prime Video", "com.amazon.amazonvideo.livingroom", "https://app.primevideo.com", StreamApp.PRIME),
+    DISNEY("Disney+", "com.disney.disneyplus", "disneyplus://www.disneyplus.com", StreamApp.DISNEY),
 }
 
 class AppModel(app: Application) : AndroidViewModel(app) {
@@ -104,6 +112,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var pairing: Pairing? = null
     @Volatile private var remote: Remote? = null
     @Volatile private var pointer: Pointer? = null
+    /** El LG o Samsung conectado; con un Android TV es null. */
+    @Volatile private var smart: SmartTv? = null
+    /** Conexión a un LG o Samsung que quizá todavía espera el permiso. */
+    @Volatile private var dialing: java.io.Closeable? = null
 
     init {
         val tvs = saved.all()
@@ -151,8 +163,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val parts = host.split('.').map { it.toIntOrNull() }
         if (parts.size != 4 || parts.any { it == null || it !in 0..255 }) return notify("La IP tiene este formato: 192.168.1.50")
         viewModelScope.launch {
-            val tv = withContext(io) { runCatching { TvTls.identify(host, identity) }.getOrNull() }
-            if (tv == null) notify("No hay un Android TV en $host. Revisa que esté encendido y en el mismo Wi-Fi.") else choose(tv)
+            val tv = withContext(io) { finder.identify(host) }
+            if (tv == null) notify("No encontré un televisor compatible en $host. Revisa que esté encendido y en el mismo Wi-Fi.") else choose(tv)
         }
     }
 
@@ -189,6 +201,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         pairJob?.cancel()
         closeLater(pairing)
         pairing = null
+        if (tv.brand != Brand.ANDROID) return askPermission(tv, reason)
         state.update { it.copy(searching = false, screen = Screen.Pair(tv, PairStep.REQUESTING)) }
         pairJob = viewModelScope.launch {
             val started = withContext(io) { runCatching { Pairing.start(tv.host, identity, "Control TV ($phoneName)") } }
@@ -196,6 +209,32 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 pairing = it
                 pairStep(PairStep.CODE, reason)
             }.onFailure { pairStep(PairStep.CODE, "El televisor no respondió. Enciéndelo y toca \"Pedir otro código\".") }
+        }
+    }
+
+    /** LG y Samsung: alguien tiene que aceptar el aviso que aparece en el televisor. */
+    private fun askPermission(tv: TvInfo, reason: String?) {
+        closeLater(dialing)
+        dialing = null
+        state.update { it.copy(searching = false, screen = Screen.Pair(tv, PairStep.APPROVE, reason)) }
+        pairJob = viewModelScope.launch {
+            try {
+                val session = dial(tv, null)
+                dialing = null
+                val paired = Tv(tv.id, tv.name, tv.host, "", brand = tv.brand, credentials = session.tv.credentials)
+                store(paired)
+                state.update { it.copy(screen = Screen.Control(paired, Link.CONNECTING)) }
+                // Se sigue con la misma conexión: algunos Samsung preguntan de nuevo en cada una.
+                link(paired, session)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                pairStep(
+                    PairStep.REFUSED,
+                    if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor."
+                    else "El televisor no respondió. Enciéndelo y toca «Intentar de nuevo».",
+                )
+            }
         }
     }
 
@@ -227,8 +266,74 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Conexión de control: se rehace sola mientras la app está abierta ----
 
-    private fun link(first: Tv) {
+    private class Session(val tv: SmartTv, val lost: CompletableDeferred<Exception>, val volume: () -> Pair<Int, Boolean>?)
+
+    /** Conecta con un LG o Samsung. Sin [saved], espera a que acepten el aviso. */
+    private suspend fun dial(tv: TvInfo, saved: Credentials?): Session {
+        val job = kotlin.coroutines.coroutineContext[Job]
+        val lost = CompletableDeferred<Exception>()
+        var volume: Pair<Int, Boolean>? = null
+        val listener = object : SmartTv.Listener {
+            override fun onVolume(level: Int, muted: Boolean) {
+                volume = level to muted
+                if (smart != null) state.update { it.copy(volume = level, muted = muted) }
+            }
+            override fun onClosed(error: Exception) { lost.complete(error) }
+        }
+        val opened = { socket: java.io.Closeable -> if (job?.isActive == false) socket.close() else dialing = socket }
+        val live = withContext(io) {
+            when (tv.brand) {
+                Brand.SAMSUNG -> SamsungTv.connect(tv.host, identity, saved, listener, opened = opened)
+                else -> LgTv.connect(tv.host, identity, saved, listener, opened = opened)
+            }
+        }
+        return Session(live, lost) { volume }
+    }
+
+    private fun linkSmart(first: Tv, live: Session?) {
+        linkJob = viewModelScope.launch {
+            var tv = first
+            var session = live
+            var failures = 0
+            while (true) {
+                try {
+                    val current = session ?: dial(tv.info, tv.credentials)
+                    smart = current.tv
+                    current.volume()?.let { (level, muted) -> state.update { it.copy(volume = level, muted = muted) } }
+                    failures = 0
+                    if (current.tv.credentials != tv.credentials) tv = tv.copy(credentials = current.tv.credentials).also(::store)
+                    setLink(tv, Link.READY)
+                    throw current.lost.await()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (e is NotAllowed) return@launch startPairing(tv.info, "El televisor pide permiso otra vez.")
+                    if (generateSequence<Throwable>(e) { it.cause }.any { it is TvIdentityChanged }) return@launch forgotten(tv)
+                }
+                session = null
+                smart = null
+                failures++
+                setLink(tv, Link.RETRYING)
+                if (failures == 2) tv = relocated(tv)
+                delay(minOf(1000L * failures, 8000L))
+            }
+        }
+    }
+
+    private fun forgotten(tv: Tv) {
+        forget(tv)
+        notify("Este televisor fue restablecido. Vincúlalo de nuevo.")
+        showTvs()
+    }
+
+    /** Quizá el router le dio otra dirección. */
+    private suspend fun relocated(tv: Tv): Tv {
+        val moved = finder.search().firstOrNull { it.id == tv.id }
+        return if (moved == null || moved.host == tv.host) tv else tv.copy(host = moved.host).also(::store)
+    }
+
+    private fun link(first: Tv, live: Session? = null) {
         unlink()
+        if (first.brand != Brand.ANDROID) return linkSmart(first, live)
         linkJob = viewModelScope.launch {
             var tv = first
             var failures = 0
@@ -252,9 +357,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                         return@launch
                     }
                     if (generateSequence<Throwable>(e) { it.cause }.any { it is TvIdentityChanged }) {
-                        forget(tv)
-                        notify("Este televisor fue restablecido. Vincúlalo de nuevo.")
-                        showTvs()
+                        forgotten(tv)
                         return@launch
                     }
                 }
@@ -263,12 +366,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 state.update { it.copy(tvListening = false) }
                 failures++
                 setLink(tv, Link.RETRYING)
-                // Quizá el router le dio otra dirección.
-                if (failures == 2) {
-                    finder.search().firstOrNull { it.id == tv.id }?.let { moved ->
-                        if (moved.host != tv.host) tv = tv.copy(host = moved.host).also(::store)
-                    }
-                }
+                if (failures == 2) tv = relocated(tv)
                 delay(minOf(1000L * failures, 8000L))
                 tv = saved.all().find { it.id == tv.id } ?: tv
             }
@@ -294,8 +392,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         pointerJob?.cancel()
         closeLater(remote)
         closeLater(pointer)
+        closeLater(smart)
+        closeLater(dialing)
         remote = null
         pointer = null
+        smart = null
+        dialing = null
         state.update { it.copy(pointer = PointerState.Off, volume = null, muted = false, tvListening = false) }
     }
 
@@ -303,6 +405,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun startPointer() {
         val tv = (state.value.screen as? Screen.Control)?.tv ?: return
+        if (tv.brand != Brand.ANDROID) return
         pointerJob?.cancel()
         closeLater(pointer)
         pointer = null
@@ -347,22 +450,38 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         state.update { it.copy(pointer = PointerState.Failed("Se perdió la conexión del mouse.")) }
     }
 
-    fun movePointer(dx: Int, dy: Int) { pointer?.move(dx, dy) }
-    fun scroll(steps: Int) { pointer?.scroll(steps) }
-    fun click() { pointer?.click() }
-    fun holdClick(down: Boolean) { pointer?.hold(down) }
+    fun movePointer(dx: Int, dy: Int) { smart?.move(dx, dy) ?: pointer?.move(dx, dy) }
+    fun scroll(steps: Int) { smart?.scroll(steps) ?: pointer?.scroll(steps) }
+    fun click() { smart?.click() ?: pointer?.click() }
+    fun holdClick(down: Boolean) { smart?.hold(down) ?: pointer?.hold(down) }
 
     // ---- Teclas y texto ----
 
     fun press(key: Key) {
-        viewModelScope.launch(sendOrder) { runCatching { remote?.press(key) } }
+        val tv = (state.value.screen as? Screen.Control)?.tv
+        if (key == Key.POWER && smart == null && tv != null && tv.brand != Brand.ANDROID) return wake(tv)
+        viewModelScope.launch(sendOrder) { runCatching { smart?.press(key) ?: remote?.press(key) } }
+    }
+
+    private fun wake(tv: Tv) {
+        val mac = tv.credentials?.mac ?: return notify("Este televisor solo se puede encender con su control original.")
+        notify("Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.")
+        viewModelScope.launch(io) { runCatching { wakeOnLan(mac) } }
     }
 
     fun digit(number: Int) {
-        viewModelScope.launch(sendOrder) { runCatching { remote?.pressCode(7 + number) } }
+        viewModelScope.launch(sendOrder) { runCatching { smart?.digit(number) ?: remote?.pressCode(7 + number) } }
     }
 
     fun open(app: TvApp) {
+        smart?.let { tv ->
+            viewModelScope.launch(io) {
+                val opened = runCatching { tv.open(app.stream) }
+                if (opened.isFailure) notify("No se pudo abrir ${app.label}. Inténtalo otra vez.")
+                else if (opened.getOrNull() == false) notify("${app.label} no está instalada en este televisor.")
+            }
+            return
+        }
         val target = remote ?: return notify("Espera a que se conecte el televisor.")
         viewModelScope.launch(io) {
             // Con el mouse activo se abre directo; sin él, el enlace puede hacer que el TV pregunte con qué abrirlo.
@@ -421,6 +540,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun type(text: String, onSent: () -> Unit) {
         if (text.isEmpty()) return
+        smart?.let { tv ->
+            viewModelScope.launch {
+                if (withContext(sendOrder) { runCatching { tv.type(text) } }.isSuccess) onSent() else notify("No se pudo enviar el texto. Inténtalo otra vez.")
+            }
+            return
+        }
         val target = remote ?: return notify("Espera a que se conecte el televisor.")
         viewModelScope.launch {
             val result = withContext(sendOrder) { runCatching { Typing.send(text, target, pointer) } }

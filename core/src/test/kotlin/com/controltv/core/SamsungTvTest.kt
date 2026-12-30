@@ -58,6 +58,14 @@ class SamsungTvTest {
         for (event in listOf("ms.channel.unauthorized", "ms.channel.timeOut")) Tv(event = event).use { assertThrows(NotAllowed::class.java) { open(it) } }
     }
 
+    @Test fun waitingForApprovalCanBeCancelled() = Tv(event = "nada").use { fake ->
+        val start = System.nanoTime()
+        assertThrows(java.io.IOException::class.java) {
+            SamsungTv.connect("127.0.0.1", phone, null, Recorder(), fake.secure.port, fake.rest.port) { Thread { Thread.sleep(300); it.close() }.start() }
+        }
+        assertTrue((System.nanoTime() - start) / 1e9 < 5)
+    }
+
     @Test fun usesPlainOnlyWithoutTokenSupport() = Tv(tokens = false).use { fake ->
         assertFalse(open(fake).use { it.credentials.secure })
         assertEquals(0, fake.secure.connections.get())

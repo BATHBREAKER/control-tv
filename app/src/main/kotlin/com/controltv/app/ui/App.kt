@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.controltv.app.*
+import com.controltv.core.Brand
+import com.controltv.core.TvInfo
 import kotlinx.coroutines.delay
 
 @Composable fun App(model: AppModel) {
@@ -124,14 +126,14 @@ import kotlinx.coroutines.delay
             if (ui.saved.isNotEmpty()) {
                 item { Section("Tus televisores") }
                 items(ui.saved, key = { "s" + it.id }) { tv ->
-                    TvRow(tv.name, tv.host, true, { model.open(tv) }) {
+                    TvRow(tv.name, tv.place, true, { model.open(tv) }) {
                         IconButton({ forgetting = tv }, Modifier.size(48.dp)) { Icon(Icons.Outlined.Close, "Olvidar ${tv.name}", tint = Muted) }
                     }
                 }
             }
             if (fresh.isNotEmpty()) item { Section("Televisores encontrados") }
             items(fresh, key = { "f" + it.id }) { tv ->
-                TvRow(tv.name, tv.host, false, { model.choose(tv) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(end = 10.dp), tint = Deep) }
+                TvRow(tv.name, tv.place, false, { model.choose(tv) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(end = 10.dp), tint = Deep) }
             }
             item { SoftButton("Cómo funciona", Icons.AutoMirrored.Outlined.HelpOutline) { manual = true } }
             item { TextButton({ about = true }) { Text("Privacidad y licencias", color = Deep) } }
@@ -164,12 +166,15 @@ import kotlinx.coroutines.delay
         AlertDialog(
             onDismissRequest = { forgetting = null },
             title = { Text("¿Olvidar ${tv.name}?") },
-            text = { Text("Para volver a usarlo tendrás que vincularlo con un código nuevo.") },
+            text = { Text(if (tv.brand == Brand.ANDROID) "Para volver a usarlo tendrás que vincularlo con un código nuevo." else "Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.") },
             confirmButton = { TextButton({ model.forget(tv); forgetting = null }) { Text("Olvidar") } },
             dismissButton = { TextButton({ forgetting = null }) { Text("Cancelar") } },
         )
     }
 }
+
+private val TvInfo.place get() = if (brand == Brand.ANDROID) host else "${brand.label} · $host"
+private val Tv.place get() = info.place
 
 @Composable private fun Section(text: String) = Text(text, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleSmall, color = Deep)
 
@@ -186,8 +191,25 @@ import kotlinx.coroutines.delay
     }
 }
 
+/** LG y Samsung no usan código: se acepta un aviso en el televisor. */
+@Composable private fun ApproveScreen(screen: Screen.Pair, model: AppModel) = Box(Modifier.fillMaxSize()) {
+    val waiting = screen.step == PairStep.APPROVE
+    FaintSeven(Modifier.align(Alignment.TopEnd).padding(top = 80.dp, end = 16.dp).size(150.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Header("Vincular ${screen.tv.name}", "Emparejamiento Wi-Fi") { model.showTvs() }
+            if (waiting) Text("Acepta el aviso que aparece en el televisor. Usa su control original para elegir «Permitir» o «Aceptar».", style = MaterialTheme.typography.bodyLarge)
+            screen.error?.let { ErrorCard(it) }
+            if (waiting) CircularProgressIndicator(Modifier.size(28.dp).align(Alignment.CenterHorizontally), Turquoise)
+        }
+        SoftButton("Intentar de nuevo", Icons.Outlined.Autorenew) { model.startPairing(screen.tv) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
 @Composable private fun PairScreen(screen: Screen.Pair, model: AppModel) {
     BackHandler { model.showTvs() }
+    if (screen.tv.brand != Brand.ANDROID) return ApproveScreen(screen, model)
     var code by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current

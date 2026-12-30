@@ -39,9 +39,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.controltv.app.*
+import com.controltv.core.Brand
+import com.controltv.core.Feature
 import com.controltv.core.Key
 
-@Composable fun TypeTab(ui: UiState, model: AppModel, onSetup: () -> Unit) {
+@Composable fun TypeTab(ui: UiState, brand: Brand, model: AppModel, onSetup: () -> Unit) {
     val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
     var autoSend by rememberSaveable { mutableStateOf(false) }
@@ -98,13 +100,13 @@ import com.controltv.core.Key
                     Switch(autoSend, null)
                 }
             }
-            if (ui.pointer != PointerState.Ready) TextButton(onSetup) { Text("¿No escribe en YouTube? Activa el mouse", color = Deep) }
+            if (brand == Brand.ANDROID && ui.pointer != PointerState.Ready) TextButton(onSetup) { Text("¿No escribe en YouTube? Activa el mouse", color = Deep) }
         }
         Spacer(Modifier.height(10.dp))
         MainButton("Escribir en el TV", Icons.AutoMirrored.Outlined.Send, text.isNotEmpty() && !listening) { send() }
         Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val size = Modifier.weight(1f).height(56.dp)
-            PressButton("Borrar en el televisor", Icons.AutoMirrored.Outlined.Backspace, size, shape = CircleShape, label = "Borrar", repeat = true) { model.press(Key.DELETE) }
+            if (Feature.DELETE in brand.features) PressButton("Borrar en el televisor", Icons.AutoMirrored.Outlined.Backspace, size, shape = CircleShape, label = "Borrar", repeat = true) { model.press(Key.DELETE) }
             PressButton("Aceptar en el televisor", Icons.Outlined.Check, size, Color.White, CircleShape, Hairline, label = "Aceptar") { model.press(Key.ENTER) }
         }
     }

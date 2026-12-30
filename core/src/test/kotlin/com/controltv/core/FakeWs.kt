@@ -3,6 +3,7 @@ package com.controltv.core
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
+import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.KeyStore
@@ -20,7 +21,8 @@ class FakeWs(
 ) : Closeable {
     val connections = AtomicInteger()
     private val open = CopyOnWriteArrayList<Socket>()
-    private val server: ServerSocket = if (identity == null) ServerSocket(port) else tls(identity).serverSocketFactory.createServerSocket(port)
+    private val server: ServerSocket = if (identity == null) ServerSocket(port, 50, InetAddress.getLoopbackAddress())
+        else tls(identity).serverSocketFactory.createServerSocket(port, 50, InetAddress.getLoopbackAddress())
     val port get() = server.localPort
 
     init {
@@ -61,6 +63,7 @@ class FakeWs(
         val port get() = socket.localPort
 
         fun send(text: String) = frame(0x81, text.toByteArray())
+        fun end() = socket.close()
         fun ping() = frame(0x89, "hola".toByteArray())
         fun fragment(text: String, first: Boolean, last: Boolean) = frame((if (first) 1 else 0) or (if (last) 0x80 else 0), text.toByteArray())
         fun raw(bytes: ByteArray) = synchronized(socket) { socket.getOutputStream().run { write(bytes); flush() } }

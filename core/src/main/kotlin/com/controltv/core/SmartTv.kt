@@ -7,10 +7,15 @@ import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
-enum class Brand { ANDROID, LG, SAMSUNG }
-
 /** Lo que no todas las marcas admiten. */
-enum class Feature { VOLUME_LEVEL, MOUSE, DELETE }
+enum class Feature { VOICE, DELETE, MOUSE }
+
+/** En Android TV el mouse no figura porque hay que activarlo aparte. */
+enum class Brand(val label: String, val features: Set<Feature>) {
+    ANDROID("Android TV", setOf(Feature.VOICE, Feature.DELETE)),
+    LG("LG", setOf(Feature.MOUSE, Feature.DELETE)),
+    SAMSUNG("Samsung", emptySet()),
+}
 
 enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }
 
@@ -22,7 +27,6 @@ class NotAllowed : Exception("No se aceptó el permiso en el televisor")
 
 /** Un televisor LG o Samsung ya vinculado y conectado. */
 interface SmartTv : Closeable {
-    val features: Set<Feature>
     val credentials: Credentials
     fun press(key: Key)
     fun digit(number: Int)

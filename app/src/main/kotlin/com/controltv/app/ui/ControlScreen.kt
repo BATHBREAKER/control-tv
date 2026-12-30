@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.controltv.app.*
 import com.controltv.app.R
+import com.controltv.core.Brand
+import com.controltv.core.Feature
 import com.controltv.core.Key
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -90,10 +92,10 @@ private enum class Tab(val label: String, val icon: ImageVector) {
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                Tab.REMOTE -> RemotePad(ui, model)
-                Tab.TOUCH -> TouchTab(ui, model) { setup = true }
-                Tab.TYPE -> TypeTab(ui, model) { setup = true }
-                Tab.HELP -> Manual({ setup = true })
+                Tab.REMOTE -> RemotePad(ui, screen.tv.brand, model)
+                Tab.TOUCH -> TouchTab(ui, screen.tv.brand, model) { setup = true }
+                Tab.TYPE -> TypeTab(ui, screen.tv.brand, model) { setup = true }
+                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null)
             }
         }
         HorizontalDivider(color = Silver)
@@ -114,7 +116,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     }
 }
 
-@Composable private fun RemotePad(ui: UiState, model: AppModel) {
+@Composable private fun RemotePad(ui: UiState, brand: Brand, model: AppModel) {
     var numbers by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -130,7 +132,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
             PressButton("Derecha", Icons.AutoMirrored.Outlined.KeyboardArrowRight, arrow.align(Alignment.CenterEnd), Color.Transparent, repeat = true) { model.press(Key.RIGHT) }
             PressButton("OK", null, Modifier.size(88.dp).align(Alignment.Center), Turquoise, CircleShape, label = "OK", big = true) { model.press(Key.OK) }
         }
-        TalkButton(ui.talking, ui.tvListening, model)
+        if (Feature.VOICE in brand.features) TalkButton(ui.talking, ui.tvListening, model)
         NavKeys(model)
         VolumeKeys(ui, model)
         KeyRow {

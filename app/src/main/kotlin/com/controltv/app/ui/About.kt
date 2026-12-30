@@ -28,8 +28,8 @@ private val privacy = listOf(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 privacy.forEach { Text(it) }
                 Text("Licencias", style = MaterialTheme.typography.titleMedium, color = Deep)
-                Text("El mouse usa scrcpy-server 5.2, © Genymobile y Romain Vimont, con licencia Apache 2.0 (abajo). Las letras son Sofia Sans, Red Hat Text y Spline Sans Mono, con licencia SIL Open Font 1.1 (openfontlicense.org).")
-                Text("App independiente, sin relación con Google ni con las marcas de televisores. Android TV y Google TV son marcas de Google LLC.")
+                Text("El mouse usa scrcpy-server 5.2, © Genymobile y Romain Vimont, con licencia Apache 2.0 (abajo). Las letras son Sofia Sans, Red Hat Text y Spline Sans Mono, con licencia SIL Open Font 1.1 (openfontlicense.org). La conexión con televisores LG adapta parte de aiowebostv, con licencia Apache 2.0 (abajo).")
+                Text("App independiente, sin relación con Google ni con las marcas de televisores. Android TV y Google TV son marcas de Google LLC; las demás son de sus dueños.")
                 Text(apache, style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         },

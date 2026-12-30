@@ -1,6 +1,7 @@
 package com.controltv.core
 
 import org.json.JSONObject
+import java.io.Closeable
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -19,9 +20,10 @@ object SamsungTv {
         TvInfo(tv.optString("id").ifEmpty { "samsung-$host" }, tv.optString("name").trim().take(60).ifEmpty { "Samsung" }, host, Brand.SAMSUNG)
     }
 
-    /** Sin [saved] el TV muestra un aviso: espera hasta un minuto a que lo acepten. */
+    /** Sin [saved] el TV muestra un aviso: espera hasta un minuto a que lo acepten. Cerrar lo que recibe [opened] cancela la espera. */
     fun connect(
         host: String, identity: Identity, saved: Credentials?, listener: SmartTv.Listener, securePort: Int = SECURE_PORT, plainPort: Int = PLAIN_PORT,
+        opened: (Closeable) -> Unit = {},
     ): SmartTv {
         val tv = describe(host, plainPort)
         if (tv == null && saved == null) throw IOException("El televisor no respondió")
@@ -30,6 +32,7 @@ object SamsungTv {
         val path = "/api/v2/channels/samsung.remote.control?name=$name" + (saved?.secret?.let { "&token=" + URLEncoder.encode(it, "UTF-8") } ?: "")
         val socket = WebSocket.connect(host, if (secure) securePort else plainPort, path, secure, identity, saved?.pin.takeIf { secure })
         try {
+            opened(socket)
             val token = awaitApproval(socket, if (saved?.secret == null) APPROVAL_MS else KNOWN_MS) ?: saved?.secret
             val mac = tv?.optString("wifiMac")?.takeIf(String::isNotEmpty) ?: saved?.mac
             return Link(socket, Credentials(token, socket.peer?.let(TvTls::fingerprint), secure, mac), listener)
@@ -95,7 +98,6 @@ object SamsungTv {
     }
 
     private class Link(private val socket: WebSocket, override val credentials: Credentials, listener: SmartTv.Listener) : SmartLink(listener) {
-        override val features = emptySet<Feature>()
         private var playing = true
 
         init { listen(socket) {} }

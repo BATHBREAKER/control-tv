@@ -2,6 +2,7 @@ package com.controltv.core
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.Closeable
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -34,9 +35,10 @@ object LgTv {
         return null
     }
 
-    /** Sin [saved] el TV muestra un aviso: espera hasta un minuto a que lo acepten. */
+    /** Sin [saved] el TV muestra un aviso: espera hasta un minuto a que lo acepten. Cerrar lo que recibe [opened] cancela la espera. */
     fun connect(
         host: String, identity: Identity, saved: Credentials?, listener: SmartTv.Listener, securePort: Int = SECURE_PORT, plainPort: Int = PLAIN_PORT,
+        opened: (Closeable) -> Unit = {},
     ): SmartTv {
         fun dial(tls: Boolean) = WebSocket.connect(host, if (tls) securePort else plainPort, "/", tls, identity, saved?.pin.takeIf { tls }, ANSWER_MS)
         fun start(signed: Boolean): SmartTv {
@@ -47,6 +49,7 @@ object LgTv {
                 dial(false)
             }
             try {
+                opened(socket)
                 val key = register(socket, saved?.secret, signed)
                 val pin = socket.peer?.let(TvTls::fingerprint)
                 val input = openInput(socket, host, if (tls) securePort else null, identity, pin)
@@ -102,7 +105,6 @@ object LgTv {
     }
 
     private class Link(private val socket: WebSocket, private val input: WebSocket, override val credentials: Credentials, private val listener: SmartTv.Listener) : SmartLink(listener) {
-        override val features = setOf(Feature.VOLUME_LEVEL, Feature.MOUSE, Feature.DELETE)
         private val answers = ConcurrentHashMap<String, CompletableFuture<JSONObject>>()
         private val ids = AtomicInteger()
         private val hand = Executors.newSingleThreadExecutor { Thread(it, "tv-mouse").apply { isDaemon = true } }
