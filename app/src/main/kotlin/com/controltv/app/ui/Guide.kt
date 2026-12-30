@@ -224,7 +224,7 @@ private val answers = listOf(
     "El televisor no me preguntó nada" to "Apaga «Depuración por USB», enciéndela otra vez y toca Conectar. Si sigue igual, reinicia el televisor.",
     "Solo veo «Depuración inalámbrica»" to "Por ahora el mouse no funciona con esa opción. Los botones, el volumen y el modo Deslizar sí. También puedes escribir en la mayoría de los campos.",
     "¿Es seguro?" to "Úsalo solo en el Wi-Fi de tu casa y acepta únicamente permisos que pediste tú. Si dejas de usar el mouse, apaga «Depuración por USB» en ese mismo lugar.",
-    "Mi televisor es Samsung, LG o Roku" to "Esos usan otro sistema. Esta app funciona con Android TV y Google TV.",
+    "Mi televisor es Samsung, LG o Roku" to "Esta guía es solo para Android TV y Google TV. LG y Samsung no la necesitan: elígelos en la lista de televisores. Roku no funciona con esta app.",
 )
 
 @Composable private fun Help(onClose: () -> Unit) = AlertDialog(

@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
             Surface(shape = CircleShape, border = Hairline, contentColor = Deep) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Wifi, null, Modifier.size(18.dp))
-                    Text("Android TV · Google TV", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+                    Text("Android TV · Google TV · LG · Samsung", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }
             Text("Edición 7", style = MaterialTheme.typography.labelMedium, color = Deep)
@@ -116,7 +116,7 @@ import kotlinx.coroutines.delay
                             when {
                                 ui.noWifi -> "Este celular no está en una red Wi-Fi. Conéctate a la misma que usa el televisor y vuelve a buscar."
                                 ui.searching -> "Buscando en tu Wi-Fi…"
-                                ui.found.isEmpty() -> "No apareció ninguno. Revisa que el televisor sea Android TV o Google TV, que esté encendido y que no esté en la red de invitados."
+                                ui.found.isEmpty() -> "No apareció ninguno. Revisa que el televisor sea Android TV, Google TV, LG o Samsung (desde 2016), que esté encendido y que no esté en la red de invitados."
                                 else -> "Búsqueda terminada"
                             },
                             Modifier.padding(start = 14.dp), style = MaterialTheme.typography.titleSmall, color = Deep,

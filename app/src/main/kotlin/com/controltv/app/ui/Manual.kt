@@ -52,7 +52,7 @@ private val topics = listOf(
         "Abre la app y toca tu televisor en la lista.",
         "En la pantalla del televisor sale un **código de 6 letras y números**. Escríbelo en el celular.",
         "¡Listo! La próxima vez se conecta solo.",
-    ), note = "¿No aparece? Toca «Buscar de nuevo» o «Escribir la IP». Funciona con Android TV y Google TV; no con Samsung, LG ni Roku."),
+    ), note = "¿No aparece? Toca «Buscar de nuevo» o «Escribir la IP». Funciona con Android TV y Google TV. LG y Samsung (desde 2016) están en prueba: en vez del código, aceptas un aviso en el televisor. No funciona con Roku."),
     Topic("Botones del control", "Flechas, volumen y películas", Icons.Outlined.SettingsRemote, listOf(
         "El **círculo** mueve la selección. **OK** abre lo que está resaltado.",
         "**Atrás** regresa y **Inicio** va a la pantalla principal del televisor.",

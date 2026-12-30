@@ -32,7 +32,7 @@ Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones lle
 
 El mouse, y escribir en apps con teclado propio como YouTube, necesitan activar una vez la depuración por USB en el televisor. La app te guía. Úsala solo en la red de tu casa: esa conexión no va cifrada.
 
-Necesita Android 8 o superior. No funciona con Samsung, LG ni Roku.
+Necesita Android 8 o superior. **LG (webOS) y Samsung (Tizen, desde 2016) están en prueba:** solo se han comprobado con televisores simulados. No funciona con Roku.
 
 ## Estado
 
