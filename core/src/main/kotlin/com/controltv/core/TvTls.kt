@@ -12,7 +12,7 @@ import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 
 /** Quién es un televisor según su propio certificado. [id] no cambia aunque cambie la IP. */
-data class TvInfo(val id: String, val name: String, val host: String)
+data class TvInfo(val id: String, val name: String, val host: String, val brand: Brand = Brand.ANDROID)
 
 class TvIdentityChanged : CertificateException("El televisor cambió de identidad")
 

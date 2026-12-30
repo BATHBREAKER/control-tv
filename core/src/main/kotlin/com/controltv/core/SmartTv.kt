@@ -1,0 +1,89 @@
+package com.controltv.core
+
+import java.io.Closeable
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+enum class Brand { ANDROID, LG, SAMSUNG }
+
+/** Lo que no todas las marcas admiten. */
+enum class Feature { VOLUME_LEVEL, MOUSE, DELETE }
+
+enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }
+
+/** Lo que hay que recordar de un televisor vinculado. [secret] es la clave que dio el TV; [pin], la huella de su certificado. */
+data class Credentials(val secret: String?, val pin: String?, val secure: Boolean, val mac: String?)
+
+/** Nadie aceptó el aviso en el televisor, o el televisor olvidó a este celular. */
+class NotAllowed : Exception("No se aceptó el permiso en el televisor")
+
+/** Un televisor LG o Samsung ya vinculado y conectado. */
+interface SmartTv : Closeable {
+    val features: Set<Feature>
+    val credentials: Credentials
+    fun press(key: Key)
+    fun digit(number: Int)
+    fun type(text: String)
+    /** false si el TV dice que no la tiene. */
+    fun open(app: StreamApp): Boolean
+    // El mouse no espera a la red: se puede llamar desde la pantalla.
+    fun move(dx: Int, dy: Int) {}
+    fun click() {}
+    fun hold(down: Boolean) {}
+    fun scroll(steps: Int) {}
+
+    interface Listener {
+        fun onVolume(level: Int, muted: Boolean) {}
+        fun onClosed(error: Exception) {}
+    }
+}
+
+/** Mantiene vivas las conexiones de un TV y avisa una sola vez si se pierden. */
+internal abstract class SmartLink(private val listener: SmartTv.Listener) : SmartTv {
+    private val closed = AtomicBoolean()
+
+    /** Escucha [socket] en su propio hilo. Si el TV calla demasiado, se da por apagado. */
+    protected fun listen(socket: WebSocket, onMessage: (String) -> Unit) {
+        socket.timeoutMs = SILENCE_MS
+        thread(name = "tv-escucha", isDaemon = true) {
+            try { while (true) onMessage(socket.receive()) } catch (e: Exception) { lost(e) }
+        }
+        thread(name = "tv-latido", isDaemon = true) {
+            try { while (!closed.get()) { socket.ping(); Thread.sleep(BEAT_MS) } } catch (e: Exception) { lost(e) }
+        }
+    }
+
+    private fun lost(error: Exception) {
+        if (!closed.compareAndSet(false, true)) return
+        release()
+        listener.onClosed(error)
+    }
+
+    override fun close() { if (closed.compareAndSet(false, true)) release() }
+
+    protected abstract fun release()
+
+    private companion object {
+        const val BEAT_MS = 5000L
+        const val SILENCE_MS = 16_000
+    }
+}
+
+/** El mensaje que despierta por la red a un equipo apagado. */
+fun magicPacket(mac: String): ByteArray {
+    require(mac.matches(Regex("[0-9a-fA-F]{2}([:-][0-9a-fA-F]{2}){5}"))) { "MAC inválida" }
+    val address = hex(mac.filter { it != ':' && it != '-' })
+    return ByteArray(102) { if (it < 6) -1 else address[it % 6] }
+}
+
+/** Nadie contesta: que vuelva no significa que el TV haya encendido. */
+fun wakeOnLan(mac: String) {
+    val data = magicPacket(mac)
+    DatagramSocket().use { socket ->
+        socket.broadcast = true
+        repeat(3) { socket.send(DatagramPacket(data, data.size, InetAddress.getByName("255.255.255.255"), 9)) }
+    }
+}
