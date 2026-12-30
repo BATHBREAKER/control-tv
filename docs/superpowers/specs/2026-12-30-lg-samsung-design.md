@@ -54,6 +54,21 @@ Que Control TV sirva también en casas con televisores LG (webOS) y Samsung (Tiz
 - Si un televisor se vinculó por `wss`, nunca se baja a `ws`.
 - Por `ws` nada va cifrado: la app avisa que se use solo en la red de casa.
 
+## Lo aprendido con Android TV, aplicado aquí
+
+| Problema en Android TV | En LG y Samsung |
+|---|---|
+| YouTube usa su propio teclado y descarta el texto | Es probable que pase igual. El texto no se borra del celular si el TV no avisó que tiene un campo abierto, y la app explica qué hacer |
+| El texto se perdía sin aviso | LG informa el foco (`registerRemoteKeyboard`) y Samsung, la apertura de su teclado (`imeStart`). Sin ese dato se envía igual y se avisa |
+| Un celular reemplazaba a otro al vincularse | En Samsung cada celular usa un nombre propio y estable: «Control TV» y cuatro caracteres |
+| Algunos menús ignoran el mouse | Puede pasar en LG: la Ayuda sugiere Deslizar o los botones. En Samsung no hay mouse: ni el clic ni el movimiento son confiables |
+| El TV olvida al celular o cambia de IP | Se vuelve a pedir el permiso, o se busca de nuevo por su identificador |
+| Apagado, el TV no responde | Wake-on-LAN. Un LG en reposo puede seguir conectado: se mira su estado para no apagarlo otra vez |
+
+Otros criterios: «Aceptar» en Samsung cierra el teclado (`SendInputEnd`), porque ENTER escribiría la letra resaltada. Antes de abrir una app en Samsung se pregunta cuál de sus números está instalado. La conexión de botones de LG no exige latido, como en el SDK de LG.
+
+Documentación: [Connect SDK](https://github.com/ConnectSDK/Connect-SDK-Android-Core), [servicio de teclado de webOS](https://webosose.org/docs/reference/ls2-api/com-webos-service-ime), [teclado de Samsung](https://developer.samsung.com/smarttv/develop/guides/user-interaction/keyboardime.html).
+
 ## Riesgos abiertos
 
 1. **Sin televisor de prueba.** Los simulados prueban que hacemos lo que creemos que es el protocolo, no que el TV lo acepte. La compatibilidad se anuncia después de la lista de comprobación real.

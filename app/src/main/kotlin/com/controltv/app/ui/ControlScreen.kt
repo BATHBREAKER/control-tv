@@ -95,7 +95,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
                 Tab.REMOTE -> RemotePad(ui, screen.tv.brand, model)
                 Tab.TOUCH -> TouchTab(ui, screen.tv.brand, model) { setup = true }
                 Tab.TYPE -> TypeTab(ui, screen.tv.brand, model) { setup = true }
-                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null)
+                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand)
             }
         }
         HorizontalDivider(color = Silver)

@@ -547,7 +547,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (text.isEmpty()) return
         smart?.let { tv ->
             viewModelScope.launch {
-                if (withContext(sendOrder) { runCatching { tv.type(text) } }.isSuccess) onSent() else notify("No se pudo enviar el texto. Inténtalo otra vez.")
+                when (withContext(sendOrder) { runCatching { tv.type(text) } }.getOrNull()) {
+                    true -> onSent()
+                    // El texto se conserva en el celular por si no llegó.
+                    false -> notify("¿No apareció en el televisor? Entra primero donde se escribe, hasta que salga su teclado, y envíalo otra vez. YouTube y otras apps con teclado propio pueden no aceptarlo.")
+                    null -> notify("No se pudo enviar el texto. Inténtalo otra vez.")
+                }
             }
             return
         }

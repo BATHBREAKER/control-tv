@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.controltv.core.Brand
+import com.controltv.core.Feature
 
 /** Gestos que el manual muestra en movimiento: el celular a la izquierda y lo que pasa en el TV a la derecha. */
 private enum class Gesture(val title: String, val text: String) {
@@ -96,10 +98,46 @@ private val topics = listOf(
     )),
 )
 
+/** Lo que cambia en LG y Samsung; lo demás se comparte. */
+private fun topicsFor(brand: Brand): List<Topic> {
+    if (brand == Brand.ANDROID) return topics
+    val mouse = Feature.MOUSE in brand.features
+    return listOf(
+        Topic("Conectar mi televisor", "Solo la primera vez", Icons.Outlined.Wifi, listOf(
+            "Enciende el televisor y conecta el celular a la **misma red**.",
+            "Abre la app y toca tu televisor en la lista.",
+            "En el televisor sale un **aviso**. Acéptalo con su control original.",
+            "¡Listo! La próxima vez se conecta solo.",
+        ), note = if (brand == Brand.SAMSUNG) "¿Pregunta cada vez? En el televisor, busca el administrador de conexión de dispositivos y pon la notificación de acceso en «Solo la primera vez»." else null),
+        topics[1].let { Topic(it.title, it.detail, it.icon, it.steps, note = "Para encenderlo desde el celular, activa en los ajustes del televisor el encendido por Wi-Fi o por red. Si no lo tiene, enciéndelo con su control original.") },
+        topics[3].let { Topic(it.title, it.detail, it.icon, it.steps, note = "La app tiene que estar instalada en el televisor.") },
+        topics[4],
+        if (mouse) Topic("Mouse y Deslizar", "Gestos en movimiento", Icons.Outlined.TouchApp, listOf(
+            "En la pestaña **Táctil**, elige arriba **Mouse** o **Deslizar**.",
+            "**Mouse** mueve la flecha del televisor. No hay que activar nada.",
+            "**Deslizar** salta de una opción a otra.",
+        ), Gesture.entries, note = "Algunas apps y menús no obedecen a la flecha. Ahí usa Deslizar o los botones.")
+        else Topic("Deslizar", "Gestos en movimiento", Icons.Outlined.TouchApp, listOf("En la pestaña **Táctil**, desliza el dedo para moverte y toca una vez para OK."), listOf(Gesture.SWIPE)),
+        Topic("Escribir y dictar", "Búsquedas sin sufrir con las flechas", Icons.Outlined.Keyboard, listOf(
+            "En el televisor, entra donde quieres **escribir**, hasta que salga su teclado.",
+            "En la pestaña **Teclado**, escribe o toca el **micrófono** para dictar.",
+            "Toca **Escribir en el TV** y después **Aceptar**.",
+        ), note = "Las apps con teclado propio, como YouTube, pueden no aceptar texto del celular. Ahí " + (if (mouse) "toca las letras con el mouse" else "elige las letras con las flechas") + " o usa el micrófono del control original."),
+        Topic("Algo no funciona", "Soluciones rápidas", Icons.Outlined.Build, listOf(
+            "**Dice «Sin respuesta»:** revisa que el televisor esté encendido y en la misma red. La red de invitados no sirve.",
+            "**Pide permiso otra vez:** acepta el aviso en el televisor.",
+            "**El texto no aparece:** abre primero el teclado del televisor.",
+            "**El volumen no cambia:** si usas barra de sonido, quizá solo obedece a su propio control.",
+            "**Nada de lo anterior:** olvida el televisor en la lista y vincúlalo de nuevo.",
+        )),
+    )
+}
+
 /** Manual de la app. [onSetup] abre la guía del mouse; es null si todavía no hay un televisor conectado. */
-@Composable fun Manual(onSetup: (() -> Unit)?, onClose: (() -> Unit)? = null) {
+@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
-    val topic = chosen?.let(topics::get)
+    val topics = remember(brand) { topicsFor(brand) }
+    val topic = chosen?.let(topics::getOrNull)
     BackHandler(topic != null || onClose != null) { if (topic != null) chosen = null else onClose?.invoke() }
     // Cada página empieza arriba.
     key(chosen) {

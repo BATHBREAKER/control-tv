@@ -187,6 +187,10 @@ Protocolo:
 **Necesita un LG y un Samsung. Sin ellos, el trabajo se queda en la Tarea 7 y no se publica como compatible.**
 
 - [ ] En cada TV, anotar modelo y año, y comprobar: aparece en la lista; aviso y vínculo; reconexión sin volver a preguntar; cada botón; texto con ñ y tildes en YouTube y en el navegador; las cuatro apps; apagar y encender. En LG, además: mouse, dirección del desplazamiento, arrastre, volumen y qué registro aceptó.
+- [ ] Escribir: en un campo normal, en YouTube, dos textos seguidos (¿Samsung reemplaza el primero?), y «Aceptar» con el teclado abierto y cerrado.
+- [ ] Mouse de LG: 5 minutos sin tocarlo y volver a usarlo; velocidad; menú de ajustes, Netflix y YouTube; un modelo sin Magic Remote.
+- [ ] Encendido: a los 10 segundos, a los 10 minutos y al día siguiente de apagarlo; por cable y por Wi-Fi.
+- [ ] Dos celulares vinculados al mismo TV, usados por turnos y a la vez.
 - [ ] Corregir teclas e identificadores de apps, con su prueba.
 - [ ] Por cada marca comprobada, actualizar `README.md`, `ui/Guide.kt:227`, `ui/Manual.kt:53`, `ui/App.kt:81` y `:116`, el manual en PDF y `docs/play/`.
 - [ ] Commit: `Anuncia la compatibilidad comprobada`.

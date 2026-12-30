@@ -29,7 +29,7 @@ object SamsungTv {
         val tv = describe(host, plainPort)
         if (tv == null && saved == null) throw IOException("El televisor no respondió")
         val secure = saved?.secure == true || tv?.optString("TokenAuthSupport") == "true"
-        val name = URLEncoder.encode(Base64.getEncoder().encodeToString("Control TV".toByteArray()), "UTF-8")
+        val name = URLEncoder.encode(Base64.getEncoder().encodeToString("Control TV ${TvTls.fingerprint(identity.certificate).take(4).uppercase()}".toByteArray()), "UTF-8")
         val path = "/api/v2/channels/samsung.remote.control?name=$name" + (saved?.secret?.let { "&token=" + URLEncoder.encode(it, "UTF-8") } ?: "")
         val socket = WebSocket.connect(host, if (secure) securePort else plainPort, path, secure, identity, saved?.pin.takeIf { secure })
         try {
@@ -38,7 +38,7 @@ object SamsungTv {
                 throw if (saved == null) NotAllowed() else e
             } ?: saved?.secret
             val macs = listOfNotNull(tv?.optString("wifiMac")?.takeIf(::isMac)).ifEmpty { saved?.macs.orEmpty() }
-            return Link(socket, Credentials(token, socket.peer?.let(TvTls::fingerprint), secure, macs), listener)
+            return Link(host, plainPort, socket, Credentials(token, socket.peer?.let(TvTls::fingerprint), secure, macs), listener)
         } catch (e: Exception) {
             socket.close()
             throw e
@@ -82,6 +82,16 @@ object SamsungTv {
         }
     }.getOrNull()
 
+    /** 200 si la app está instalada, 404 si no; null si el TV no contestó. */
+    private fun appStatus(host: String, port: Int, id: String): Int? = runCatching {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(host, port), 1000)
+            socket.soTimeout = 1000
+            socket.getOutputStream().write("GET /api/v2/applications/$id HTTP/1.1\r\nHost: $host:$port\r\nConnection: close\r\n\r\n".toByteArray())
+            String(socket.getInputStream().readExactly(12)).substring(9).toInt()
+        }
+    }.getOrNull()
+
     private fun body(answer: ByteArray): String {
         val text = String(answer, Charsets.ISO_8859_1)   // un carácter por byte, para poder contar
         val head = text.substringBefore("\r\n\r\n", "")
@@ -100,10 +110,20 @@ object SamsungTv {
         return String(rest.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8)
     }
 
-    private class Link(private val socket: WebSocket, override val credentials: Credentials, listener: SmartTv.Listener) : SmartLink(listener) {
+    private class Link(private val host: String, private val restPort: Int, private val socket: WebSocket, override val credentials: Credentials, listener: SmartTv.Listener) : SmartLink(listener) {
         private var playing = true
 
-        init { listen(socket) {} }
+        /** El TV tiene su teclado abierto. Si ya lo estaba al conectar, no avisa. */
+        @Volatile private var typing = false
+
+        init {
+            listen(socket) { text ->
+                when (runCatching { JSONObject(text).optString("event") }.getOrNull()) {
+                    "ms.remote.imeStart" -> typing = true
+                    "ms.remote.imeEnd" -> typing = false
+                }
+            }
+        }
 
         private fun send(method: String, params: JSONObject) = socket.send(JSONObject().put("method", method).put("params", params).toString())
         private fun control(kind: String, command: String, data: String) =
@@ -112,7 +132,9 @@ object SamsungTv {
 
         override fun press(key: Key) {
             when (key) {
-                Key.OK, Key.ENTER -> button("ENTER")
+                Key.OK -> button("ENTER")
+                // Con el teclado abierto, ENTER escribiría la letra resaltada.
+                Key.ENTER -> if (typing) send("ms.remote.control", JSONObject().put("TypeOfRemote", "SendInputEnd")) else button("ENTER")
                 Key.BACK -> button("RETURN")
                 Key.VOLUME_UP -> button("VOLUP")
                 Key.VOLUME_DOWN -> button("VOLDOWN")
@@ -128,17 +150,22 @@ object SamsungTv {
 
         override fun digit(number: Int) = button("$number")
 
-        override fun type(text: String) =
+        override fun type(text: String): Boolean {
             send("ms.remote.control", control("SendInputString", Base64.getEncoder().encodeToString(text.toByteArray()), "base64"))
+            return typing
+        }
 
-        /** El TV no avisa si no la tiene. */
+        /** El número de cada app cambia según el año del TV: se pregunta cuál tiene. Si no contesta, se prueba con el más reciente. */
         override fun open(app: StreamApp): Boolean {
-            val id = when (app) {
-                StreamApp.YOUTUBE -> "111299001912"
-                StreamApp.NETFLIX -> "3201907018807"
-                StreamApp.PRIME -> "3201910019365"
-                StreamApp.DISNEY -> "3201901017640"
+            val ids = when (app) {
+                StreamApp.YOUTUBE -> listOf("111299001912")
+                StreamApp.NETFLIX -> listOf("3201907018807", "11101200001")
+                StreamApp.PRIME -> listOf("3201910019365", "3201512006785")
+                StreamApp.DISNEY -> listOf("3201901017640", "3202009021709", "3202204027038")
             }
+            val answers = ids.map { appStatus(host, restPort, it) }
+            if (answers.all { it == 404 }) return false
+            val id = ids[answers.indexOf(200).coerceAtLeast(0)]
             val data = JSONObject().put("action_type", "DEEP_LINK").put("appId", id).put("metaTag", "")
             send("ms.channel.emit", JSONObject().put("event", "ed.apps.launch").put("to", "host").put("data", data))
             return true

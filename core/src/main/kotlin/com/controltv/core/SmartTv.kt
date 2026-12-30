@@ -30,7 +30,8 @@ interface SmartTv : Closeable {
     val credentials: Credentials
     fun press(key: Key)
     fun digit(number: Int)
-    fun type(text: String)
+    /** Envía el texto; true si el TV avisó que tiene un campo donde escribirlo. */
+    fun type(text: String): Boolean
     /** false si el TV dice que no la tiene. */
     fun open(app: StreamApp): Boolean
     // El mouse no espera a la red: se puede llamar desde la pantalla.
@@ -50,12 +51,12 @@ internal abstract class SmartLink(private val listener: SmartTv.Listener) : Smar
     private val closed = AtomicBoolean()
 
     /** Escucha [socket] en su propio hilo. Si el TV calla demasiado, se da por apagado. */
-    protected fun listen(socket: WebSocket, onMessage: (String) -> Unit) {
-        socket.timeoutMs = SILENCE_MS
+    protected fun listen(socket: WebSocket, beat: Boolean = true, onMessage: (String) -> Unit) {
+        socket.timeoutMs = if (beat) SILENCE_MS else 0
         thread(name = "tv-escucha", isDaemon = true) {
             try { while (true) onMessage(socket.receive()) } catch (e: Exception) { lost(e) }
         }
-        thread(name = "tv-latido", isDaemon = true) {
+        if (beat) thread(name = "tv-latido", isDaemon = true) {
             try { while (!closed.get()) { socket.ping(); Thread.sleep(BEAT_MS) } } catch (e: Exception) { lost(e) }
         }
     }

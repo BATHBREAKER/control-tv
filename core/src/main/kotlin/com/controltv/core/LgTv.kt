@@ -113,18 +113,31 @@ object LgTv {
         private var dx = 0
         private var dy = 0
         private var held = false
+        @Volatile private var typing = false
+        @Volatile private var power = "Active"
 
         init {
-            listen(socket, ::handle)
-            listen(input) {}
+            listen(socket, onMessage = ::handle)
+            // El SDK de LG no exige respuesta al latido en esta conexión; si el TV se apaga, lo nota la otra.
+            listen(input, beat = false) {}
             socket.send(request(VOLUME, "subscribe", "audio/getVolume", JSONObject()))
+            socket.send(request(KEYBOARD, "subscribe", "com.webos.service.ime/registerRemoteKeyboard", JSONObject()))
+            socket.send(request(POWER, "subscribe", "com.webos.service.tvpower/power/getPowerState", JSONObject()))
         }
 
         private fun handle(text: String) {
             val message = runCatching { JSONObject(text) }.getOrNull() ?: return
             val id = message.optString("id")
-            if (id != VOLUME) { answers.remove(id)?.complete(message); return }
-            val payload = message.optJSONObject("payload") ?: return
+            val payload = message.optJSONObject("payload")
+            when (id) {
+                VOLUME -> volume(payload ?: return)
+                KEYBOARD -> payload?.optJSONObject("currentWidget")?.let { typing = it.optBoolean("focus") }
+                POWER -> payload?.optString("state")?.takeIf(String::isNotEmpty)?.let { power = it }
+                else -> answers.remove(id)?.complete(message)
+            }
+        }
+
+        private fun volume(payload: JSONObject) {
             val status = payload.optJSONObject("volumeStatus") ?: payload
             val level = status.optInt("volume", -1)
             if (level >= 0) listener.onVolume(level, status.optBoolean("muteStatus", status.optBoolean("muted", status.optBoolean("mute"))))
@@ -134,7 +147,11 @@ object LgTv {
 
         override fun press(key: Key) {
             when (key) {
-                Key.POWER -> order("system/turnOff")
+                Key.POWER -> when (power) {
+                    "Active Standby", "Suspend", "Power Off" -> { order("system/turnOn"); credentials.macs.forEach { runCatching { wakeOnLan(it) } } }
+                    "Screen Off" -> order("com.webos.service.tvpower/power/turnOnScreen")
+                    else -> order("system/turnOff")
+                }
                 Key.ENTER -> order("com.webos.service.ime/sendEnterKey")
                 Key.DELETE -> order("com.webos.service.ime/deleteCharacters", JSONObject().put("count", 1))
                 Key.PLAY_PAUSE -> { button(if (playing) "PAUSE" else "PLAY"); playing = !playing }
@@ -149,7 +166,10 @@ object LgTv {
 
         override fun digit(number: Int) = button("$number")
 
-        override fun type(text: String) = order("com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0))
+        override fun type(text: String): Boolean {
+            order("com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0))
+            return typing
+        }
 
         override fun open(app: StreamApp): Boolean {
             val name = when (app) {
@@ -203,6 +223,8 @@ object LgTv {
     }
 
     private const val VOLUME = "volumen"
+    private const val KEYBOARD = "teclado"
+    private const val POWER = "encendido"
 
     private val OPEN = listOf(
         "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CLOSE", "TEST_OPEN", "TEST_PROTECTED", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_INPUT_JOYSTICK",

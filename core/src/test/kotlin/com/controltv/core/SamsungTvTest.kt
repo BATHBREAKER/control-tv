@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit.SECONDS
 class SamsungTvTest {
     companion object { @ClassRule @JvmField val folder = WebSocketTest.folder }
 
-    private class Tv(val tokens: Boolean = true, val event: String = "ms.channel.connect", val token: String? = "123", chunked: Boolean = false) : AutoCloseable {
+    private class Tv(val tokens: Boolean = true, val event: String = "ms.channel.connect", val token: String? = "123", chunked: Boolean = false, val installed: Set<String>? = null, val ime: String? = null) : AutoCloseable {
         val seen = LinkedBlockingQueue<JSONObject>()
         val paths = LinkedBlockingQueue<String>()
         private val info = """{"device":{"type":"Samsung SmartTV","id":"uuid:9","name":"Sala ñ","wifiMac":"aa:bb:cc:dd:ee:ff","TokenAuthSupport":"$tokens"}}"""
@@ -25,9 +25,10 @@ class SamsungTvTest {
             paths += path
             send("""{"event":"ed.edenTV.update"}""")
             send(JSONObject().put("event", event).put("data", JSONObject().put("token", token)).toString())
+            if (ime != null) send("""{"event":"$ime"}""")
             while (true) seen += JSONObject(receive() ?: break)
         }
-        val rest = FakeWs(answer = { body }, talk = talk)
+        val rest = FakeWs(answer = { path -> if ("applications" !in path) body else if (installed == null) "HTTP/1.1 500 X\r\n\r\n" else if (path.substringAfterLast('/') in installed) "HTTP/1.1 200 OK\r\n\r\n{}" else "HTTP/1.1 404 Not Found\r\n\r\n" }, talk = talk)
         val secure = FakeWs(tv, talk = talk)
         fun next(): JSONObject = seen.poll(5, SECONDS)!!.getJSONObject("params")
         override fun close() { rest.close(); secure.close() }
@@ -44,7 +45,9 @@ class SamsungTvTest {
     @Test fun savesSendsAndReplacesToken() = Tv().use { fake ->
         val first = open(fake).use { it.credentials }
         assertEquals(Credentials("123", TvTls.fingerprint(tv.certificate), true, listOf("aa:bb:cc:dd:ee:ff")), first)
-        assertEquals("/api/v2/channels/samsung.remote.control?name=Q29udHJvbCBUVg%3D%3D", fake.paths.poll())
+        // Cada celular con su nombre: con uno compartido, vincular el segundo puede echar al primero.
+        val name = String(Base64.getDecoder().decode(java.net.URLDecoder.decode(fake.paths.poll()!!.substringAfter("name="), "UTF-8")))
+        assertTrue(name, name.matches(Regex("Control TV [0-9A-F]{4}")))
         assertEquals("123", open(fake, first.copy(secret = "viejo")).use { it.credentials.secret })
         assertTrue(fake.paths.poll()!!.endsWith("&token=viejo"))
         Unit
@@ -112,6 +115,27 @@ class SamsungTvTest {
             assertEquals("ed.apps.launch", app.getString("event"))
             assertEquals("111299001912", app.getJSONObject("data").getString("appId"))
         }
+    }
+
+    @Test fun findsWhichVersionOfTheAppIsInstalled() {
+        Tv(installed = setOf("11101200001")).use { fake ->
+            open(fake).use {
+                assertTrue(it.open(StreamApp.NETFLIX)); assertEquals("11101200001", fake.next().getJSONObject("data").getString("appId"))
+                assertFalse(it.open(StreamApp.YOUTUBE))
+            }
+        }
+    }
+
+    @Test fun knowsWhenTheKeyboardIsOpen() {
+        Tv(ime = "ms.remote.imeStart").use { fake ->
+            open(fake).use {
+                Thread.sleep(300)
+                assertTrue(it.type("a")); fake.next()
+                // KEY_ENTER escribiría la letra resaltada en el teclado del TV.
+                it.press(Key.ENTER); assertEquals("SendInputEnd", fake.next().getString("TypeOfRemote"))
+            }
+        }
+        for (ime in listOf(null, "ms.remote.imeEnd")) Tv(ime = ime).use { fake -> open(fake).use { Thread.sleep(300); assertFalse(it.type("a")) } }
     }
 
     @Test fun closedByTvNotifiesOnce() = Tv().use { fake ->

@@ -17,6 +17,7 @@ class LgTvTest {
     private class Tv(
         secure: Boolean = true, val refuseUnsigned: Boolean = false, val unsignedLacksInput: Boolean = false, val deny: Boolean = false,
         val nested: Boolean = false, val inputHost: String = "127.0.0.1",
+        val field: Boolean? = null, val power: String = "Active",
     ) : AutoCloseable {
         val seen = LinkedBlockingQueue<String>()
         val registers = LinkedBlockingQueue<JSONObject>()
@@ -52,6 +53,8 @@ class LgTvTest {
                                 if (unsignedLacksInput && !signed) send("""{"id":"${got.getString("id")}","type":"error","error":"401 insufficient permissions"}""")
                                 else reply("response", JSONObject().put("socketPath", "ws://$inputHost:$port/boton"))
                             uri == "audio/getVolume" -> reply("response", JSONObject(if (nested) """{"volumeStatus":{"volume":7,"muteStatus":true}}""" else """{"volume":12,"muted":false}"""))
+                            uri.endsWith("registerRemoteKeyboard") -> reply("response", JSONObject(field?.let { """{"currentWidget":{"focus":$it}}""" } ?: "{}"))
+                            uri.endsWith("getPowerState") -> reply("response", JSONObject().put("state", power))
                             uri.endsWith("getinfo") -> reply("response", JSONObject("""{"wifiInfo":{"macAddress":"aa:bb:cc:dd:ee:ff"},"wiredInfo":{"macAddress":"aa:bb:cc:dd:ee:00"},"p2pInfo":{"macAddress":null}}"""))
                             uri.endsWith("launch") && got.getJSONObject("payload").getString("id") == "amazon" ->
                                 send("""{"id":"${got.getString("id")}","type":"error","error":"500 no such app"}""")
@@ -136,6 +139,17 @@ class LgTvTest {
             assertEquals("com.webos.applicationManager/launch {\"id\":\"netflix\"}", fake.next())
             assertFalse(it.open(StreamApp.PRIME))
         }
+    }
+
+    /** Sin un campo abierto el texto se pierde: hay que poder avisarlo. */
+    @Test fun saysWhetherTheTextHadAPlaceToGo() {
+        for (field in listOf(true, false, null)) Tv(field = field).use { fake -> open(fake).use { Thread.sleep(300); assertEquals(field == true, it.type("a")) } }
+    }
+
+    /** En reposo algunos LG siguen conectados: apagar otra vez no los enciende. */
+    @Test fun powerWakesATvInStandby() {
+        for ((state, order) in listOf("Active Standby" to "system/turnOn {}", "Screen Off" to "com.webos.service.tvpower/power/turnOnScreen {}", "Active" to "system/turnOff {}"))
+            Tv(power = state).use { fake -> open(fake).use { Thread.sleep(300); it.press(Key.POWER); assertEquals(order, fake.next()) } }
     }
 
     /** La dirección del mouse que da el TV no puede llevar a otro equipo. */
