@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Coordenadas del ícono de Stitch (500 px) dentro de la zona visible -->
+    <group android:scaleX="0.144" android:scaleY="0.144" android:translateX="18" android:translateY="18">
+        <path android:fillColor="#FFFFFF" android:pathData="M243,136H325V181L240,375H189L270,187H238Q245,162 233,136Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M334,136Q349,143 349,163Q349,172 345,182L269,354Q262,371 249,374L334,181Z" />
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+            android:pathData="M192,125a42,42 0,1 0,0.1 0ZM192,140a27,27 0,1 1,-0.1 0Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M192,150a17,17 0,1 0,0.1 0Z" />
+    </group>
+</vector>

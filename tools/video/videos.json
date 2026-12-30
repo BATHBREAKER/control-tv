@@ -1,0 +1,24 @@
+{
+ "escenas": {
+  "sofa":     {"dur": 3.2, "golpe": [], "pop": [1.1, 1.85, 2.35]},
+  "intro":    {"dur": 3.8, "festejo": 0},
+  "botones":  {"dur": 4.5, "toque": [1.5, 2, 2.5, 3, 3.75, 4], "pop": [3.03]},
+  "mouse":    {"dur": 4.5, "toque": [3.25], "pop": [3.28]},
+  "escribir": {"dur": 3.5, "toque": [2.5], "pop": [2.53], "teclas": [0.75, 11, 0.125]},
+  "voz":      {"dur": 5, "toque": [1], "pop": [0.5, 3.25], "voz": [1.2, 12]},
+  "apps":     {"dur": 5, "toque": [0.9, 1.6, 2.3, 3.4, 3.9, 4.4], "pop": [0.95, 1.65, 2.35]},
+  "letras":   {"dur": 3.5, "teclas": [0.3, 10, 0.3]},
+  "titulo":   {"dur": 2.5, "golpe": [0.2, 0.6]},
+  "conecta":  {"dur": 6, "toque": [1.7], "teclas": [3.4, 6, 0.2], "pop": [2.7, 4.8]},
+  "guia":     {"dur": 8, "teclas": [0.5, 7, 1]},
+  "ayuda":    {"dur": 3.5, "toque": [1.6]},
+  "lista":    {"dur": 4, "golpe": [0, 0.25, 1, 2, 3]},
+  "final":    {"dur": 5.5}
+ },
+ "videos": {
+  "anuncio":  {"fiesta": 5, "lista": ["sofa", "intro", "botones", "mouse", "escribir", "voz", "apps", "lista", "final"]},
+  "voz":      {"fiesta": 3.5, "lista": ["letras", "voz", "final"]},
+  "tutorial": {"fiesta": 0, "numeros": true, "lista": ["titulo", "conecta", "botones", "voz", "apps", "guia", "mouse", "escribir", "ayuda", "final"],
+   "titulares": {"botones": ["EL CÍRCULO MUEVE,", "OK ABRE"], "voz": ["TOCA EL MICRÓFONO", "DE YOUTUBE Y HABLA"], "apps": ["BAJA Y ABRE", "TUS APPS"], "mouse": ["UN DEDO MUEVE,", "UN TOQUE ABRE"]}}
+ }
+}

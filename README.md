@@ -1,0 +1,66 @@
+# Control TV
+
+Convierte tu celular Android en el control de televisores y cajas con **Android TV** o **Google TV**, por Wi-Fi. Sin anuncios, sin cuentas y sin instalar una app en el televisor.
+
+<p>
+<img src="docs/play/captura-1.png" width="24%" alt="Botones del control">
+<img src="docs/play/captura-2.png" width="24%" alt="Mouse con un dedo">
+<img src="docs/play/captura-4.png" width="24%" alt="Hablarle a YouTube">
+<img src="docs/play/captura-5.png" width="24%" alt="Abrir apps">
+</p>
+
+**[Manual en PDF](docs/Manual-ControlTV.pdf)** · Videos: [anuncio](videos/ControlTV-anuncio.mp4), [voz](videos/ControlTV-voz.mp4), [tutorial](videos/ControlTV-tutorial.mp4)
+
+## Por qué existe
+
+Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones llenas de anuncios. Tocó resolver.
+
+## Qué hace
+
+- Botones, volumen, encendido, reproducción y canales.
+- Mouse: mueve una flecha en la tele con el dedo.
+- Escribe o dicta desde el celular.
+- Habla por el micrófono del celular para buscar en YouTube o usar el asistente del televisor, si el televisor lo admite.
+- Abre YouTube, Netflix, Prime Video y Disney+.
+- Trae su manual, con cada gesto animado.
+
+## Cómo se usa
+
+1. Conecta el celular y el televisor al mismo Wi-Fi.
+2. Toca tu televisor en la lista.
+3. Escribe el código que aparece en la tele.
+
+El mouse, y escribir en apps con teclado propio como YouTube, necesitan activar una vez la depuración por USB en el televisor. La app te guía. Úsala solo en la red de tu casa: esa conexión no va cifrada.
+
+Necesita Android 8 o superior. No funciona con Samsung, LG ni Roku.
+
+## Estado
+
+La app se usa en televisores reales. Falta confirmar en ellos los botones de canales y de cada app, y la «Depuración inalámbrica» todavía no es compatible. El detalle está en el [roadmap](docs/ROADMAP.md).
+
+## Compilar
+
+Necesitas JDK 21 y el SDK de Android 36.
+
+```
+./gradlew :core:test :app:assembleRelease
+```
+
+El APK queda en `app/build/outputs/apk/release/`.
+
+| Carpeta | Contenido |
+|---|---|
+| `core/` | Comunicación con el televisor, en Kotlin puro, con pruebas y un televisor simulado |
+| `app/` | Interfaz con Jetpack Compose |
+| `docs/` | Manual, roadmap y guía para Google Play |
+| `tools/` | Lo que genera los videos, la música y el manual |
+
+## Hecho con IA
+
+El código, el manual y los videos los escribió [Claude](https://claude.com), de Anthropic. El problema, las decisiones y las pruebas en televisores reales son de una persona.
+
+## Créditos
+
+El mouse usa [scrcpy](https://github.com/Genymobile/scrcpy) (Apache 2.0). El resto está en [LICENCIAS](docs/LICENCIAS.md).
+
+App independiente, sin relación con Google ni con los fabricantes de televisores. Las marcas mencionadas son de sus dueños.

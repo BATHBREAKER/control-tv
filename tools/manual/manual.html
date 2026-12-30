@@ -1,0 +1,59 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Manual de Control TV</title><style>
+@font-face{font-family:S;src:url(../video/sofia_sans_extra_condensed.ttf);font-weight:1 1000}
+@font-face{font-family:R;src:url(../video/red_hat_text.ttf);font-weight:300 700}
+@page{size:148mm 210mm;margin:0}*{box-sizing:border-box}
+body{margin:0;font:400 10.4pt/1.45 R;color:#12302F;-webkit-print-color-adjust:exact}
+section{width:148mm;height:210mm;padding:13mm 12mm 14mm;position:relative;overflow:hidden;break-after:page}section:last-child{break-after:auto}
+h1{font:900 30pt/.95 S;margin:0 0 3mm;text-transform:uppercase}h2{font:800 16pt/1.05 S;margin:5mm 0 1.5mm;color:#0B6E6E}
+p{margin:0 0 2.5mm}b{font-weight:700;color:#0B6E6E}.dos{display:grid;grid-template-columns:1fr 46mm;gap:7mm;align-items:start}
+ol{list-style:none;margin:0;padding:0;counter-reset:n}ol>li{counter-increment:n;position:relative;padding-left:10mm;margin-bottom:3.4mm;min-height:7mm}
+ol>li:before{content:counter(n);position:absolute;left:0;top:-.3mm;width:7mm;height:7mm;border-radius:50%;background:#14B8B0;color:#06302F;font:700 11pt/7mm R;text-align:center}
+.cel{border:1.3mm solid #0A2B2B;border-radius:5.5mm;overflow:hidden;display:block;width:46mm}.cel img{width:100%;display:block}
+.nota{background:#E6F8F7;border-radius:4mm;padding:3.2mm 4mm;margin-top:3mm;font-size:9.6pt}
+.pie{position:absolute;left:12mm;right:12mm;bottom:6.5mm;display:flex;justify-content:space-between;font-size:8pt;color:#53615F}
+.corte{border:.4mm solid #14B8B0;border-radius:4mm;overflow:hidden;position:relative;margin:2mm 0 3mm}.corte img{position:absolute;left:0}
+.pasos{display:grid;gap:2.6mm}.paso{display:grid;grid-template-columns:1fr 44mm;gap:6mm;align-items:center}.paso h3{font:800 13pt/1.05 S;margin:0 0 1mm}.paso h3 i{font-style:normal;color:#14B8B0;margin-right:1.2mm}.paso p{font-size:9.8pt;line-height:1.35;margin:0}.paso .tele{height:19.8mm;border-radius:2.4mm;overflow:hidden;position:relative}.tele img{position:absolute}
+dl{margin:0}dt{font-weight:700;color:#0B6E6E;margin-top:2.6mm}dd{margin:0}
+.tapa{background:linear-gradient(#fff,#BFECE7);display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:center}
+table{border-collapse:collapse;width:100%;font-size:9.6pt}td{padding:2.1mm 1mm;border-bottom:.25mm solid #CFE3E1;vertical-align:top}.ctl td:first-child{width:25mm!important}.ctl td{padding:1.7mm 1mm;line-height:1.35}td:first-child{font-weight:700;color:#0B6E6E;width:36mm}
+</style>
+<section class="tapa"><svg width="60mm" viewBox="0 0 220 220"><circle cx="110" cy="110" r="98" fill="#fff" stroke="#14B8B0" stroke-opacity=".4" stroke-width="2"/><path d="M58 58H166V72L118 170H92L136 82H58Z" fill="#14B8B0" opacity=".24"/><g transform="translate(20,20)" stroke="#0B6E6E" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="90" cy="40" r="13" fill="#0B6E6E" stroke="none"/><path d="M68 56Q90 50 112 56L105 112H75Z" fill="#0B6E6E" stroke="none"/><path stroke-width="13" d="M71 62L54.4 83.3L40 106.2M109 62L125.6 83.3L140 106.2"/><path stroke-width="15" d="M81 106L75.2 131.3L69.3 156.7M99 106L104.8 131.3L110.7 156.7"/><path stroke="#E6F8F7" stroke-width="3.4" d="M83 69H98L88 94"/></g></svg>
+<h1 style="font-size:58pt;margin:9mm 0 2mm">Control TV</h1><p style="font-size:15pt;color:#0B6E6E;font-weight:600">Manual de uso</p><p style="margin-top:8mm">Para televisores y cajas con <b>Android TV</b> o <b>Google TV</b></p><p style="position:absolute;bottom:9mm;font-size:8.5pt;color:#53615F">Versión 1.1.1</p></section>
+
+<section><h1>Conecta tu televisor</h1><div class="dos"><div><p>Se hace una sola vez por televisor.</p><ol><li>Enciende el televisor. Conecta el celular al <b>mismo Wi-Fi</b>.</li><li>Abre Control TV y <b>toca tu televisor</b> en la lista.</li><li>En la tele aparece un <b>código de 6 letras y números</b>. Escríbelo en el celular.</li><li>¡Listo! La próxima vez se conecta solo.</li></ol>
+<div class="nota"><b>¿No aparece en la lista?</b> Revisa que esté encendido y que no use la red de invitados. Después toca <b>Buscar de nuevo</b>.<br><br>También puedes tocar <b>Escribir la IP</b>. La encuentras en el televisor, en Configuración → Red e Internet → tu red.</div>
+<div class="nota"><b>¿Dice que fallaste el código 5 veces?</b> Espera unos 30 segundos y pide otro.</div></div><div class="cel"><img src="../video/codigo.png"></div></div><div class="pie"><span>Manual de Control TV</span><span>2</span></div></section>
+
+<section class="ctl"><h1>El control</h1><div class="dos"><div><table><tr><td>Círculo y OK</td><td>Mueve la selección y abre lo que está resaltado.</td></tr><tr><td>Atrás, Inicio, Menú</td><td>Regresa, va a la pantalla principal o abre las opciones.</td></tr><tr><td>Volumen</td><td>Mantén presionado para cambiarlo rápido. Toca <b>Vol</b> para silenciar.</td></tr><tr><td>Reproducción</td><td>Retrocede, pausa o adelanta.</td></tr><tr><td>Encendido</td><td>Está arriba a la derecha.</td></tr><tr><td>Abrir en el televisor</td><td>YouTube, Netflix, Prime Video y Disney+, si están instaladas en la tele.</td></tr><tr><td>Canales</td><td><b>Canal +</b> y <b>Canal −</b> pasan de uno en uno. <b>123</b> va directo a un número.</td></tr><tr><td>Guía y Entrada</td><td>Muestra la programación o cambia a HDMI o antena.</td></tr></table></div><div class="cel"><img src="../video/apps.png"></div></div>
+<div class="nota">Los canales funcionan con la antena y con las apps de canales que obedecen estos botones. En YouTube o Netflix no hacen nada.</div><div class="pie"><span>Manual de Control TV</span><span>3</span></div></section>
+
+<section><h1>Habla en vez de escribir</h1><h2 style="margin-top:0">Para buscar dentro de YouTube</h2><ol><li>En el televisor, abre YouTube, entra en <b>Buscar</b> y elige su <b>micrófono</b>.</li><li>El botón del celular se resalta y dice:<div class="corte" style="height:17.5mm"><img src="../video/espera.png" style="width:122mm;left:-4mm;top:-121.5mm"></div></li><li><b>Mantenlo presionado, habla y suelta.</b> Hazlo pronto: YouTube deja de escuchar a los pocos segundos.</li></ol>
+<h2>Para pedirle algo al asistente del televisor</h2><ol><li>Sin abrir ningún micrófono en la tele, <b>mantén presionado</b> el mismo botón.</li><li>Di lo que quieres, por ejemplo: <b>«Busca películas de acción»</b>.</li><li><b>Suelta</b> al terminar.</li></ol>
+<div class="nota">La primera vez, el celular pide permiso para usar el micrófono: acéptalo y vuelve a intentarlo. Si prefieres no mantener el botón, tócalo una vez, habla y tócalo de nuevo.</div>
+<div class="nota">Tu voz va directo al televisor, y quien la entiende es YouTube o el asistente. El asistente tiene que estar activado en el televisor.</div><div class="pie"><span>Manual de Control TV</span><span>4</span></div></section>
+
+<section><h1>Escribe desde el celular</h1><div class="dos"><div><ol><li>En el televisor, entra en el lugar donde quieres <b>escribir</b>.</li><li>En el celular, abre la pestaña <b>Teclado</b>.</li><li>Escribe, o toca el <b>micrófono</b> para dictar.</li><li>Toca <b>Escribir en el TV</b> y después <b>Aceptar</b>.</li></ol>
+<h2>¿Dictar o hablar?</h2><p><b>Dictar</b> (en Teclado) convierte tu voz en texto y puedes corregirlo antes de enviarlo.</p><p><b>Hablar</b> (en Control) manda tu voz directo al televisor.</p>
+<div class="nota"><b>Escribir en YouTube</b> con la pestaña Teclado necesita el mouse activado (página 7). Ahí el texto sale sin tildes ni ñ, pero la búsqueda funciona igual.</div></div><div class="cel"><img src="dictado.png"></div></div><div class="pie"><span>Manual de Control TV</span><span>5</span></div></section>
+
+<section><h1>Mouse y Deslizar</h1><div class="dos"><div><p>En la pestaña <b>Táctil</b>, elige arriba cómo moverte.</p><h2>Mouse</h2><p>Mueve una flecha en la tele. Se activa una sola vez, en la página siguiente.</p><table><tr><td>Desliza un dedo</td><td>Mueve la flecha</td></tr><tr><td>Toca una vez</td><td>Hace clic</td></tr><tr><td>Desliza dos dedos</td><td>Baja o sube la página</td></tr><tr><td>Mantén y mueve</td><td>Arrastra</td></tr></table>
+<h2>Deslizar</h2><p>Funciona siempre, sin activar nada. Cada deslizamiento salta a la opción de al lado y un toque es <b>OK</b>.</p><div class="nota">En <b>Ayuda → Mouse y Deslizar</b> puedes ver cada gesto en movimiento.</div></div><div class="cel"><img src="../video/tactil.png"></div></div><div class="pie"><span>Manual de Control TV</span><span>6</span></div></section>
+
+<section><h1>Activa el mouse</h1><p>Se hace una vez, en el televisor. No necesitas cables. En la app: <b>Táctil → Mouse</b> te lleva por estos mismos pasos.</p><div class="pasos" id="p"></div><div class="pie"><span>Manual de Control TV</span><span>7</span></div></section>
+
+<section><h1>¿Algo no funciona?</h1><dl>
+<dt>Dice «Sin respuesta. Reintentando…»</dt><dd>Revisa que el televisor esté encendido y que los dos usen el mismo Wi-Fi.</dd>
+<dt>Pide el código otra vez</dt><dd>El televisor olvidó tu celular. Escribe el código nuevo.</dd>
+<dt>La tele no se enciende desde el celular</dt><dd>Algunos televisores apagan su Wi-Fi al apagarse. Enciéndelo con su control original.</dd>
+<dt>El volumen no cambia</dt><dd>Si usas una barra de sonido, quizá solo obedece a su propio control.</dd>
+<dt>El televisor pregunta con qué abrir una app</dt><dd>Elige la app y «Siempre».</dd>
+<dt>El micrófono no responde</dt><dd>Revisa el permiso del micrófono en el celular y que el asistente esté activado en la tele. Mientras tanto, usa Teclado → Dictar.</dd>
+<dt>No encuentro «Opciones del programador»</dt><dd>Repite los 7 toques, rápido y sin moverte de esa opción. En algunos televisores aparece en la primera pantalla de Configuración.</dd>
+<dt>Mi televisor solo tiene «Depuración inalámbrica»</dt><dd>Por ahora el mouse no funciona con esa opción. Los botones, el volumen y Deslizar sí.</dd>
+<dt>¿Sirve con Samsung, LG o Roku?</dt><dd>No. Solo con Android TV y Google TV.</dd></dl>
+<div class="nota"><b>Tu privacidad.</b> Sin cuentas, sin anuncios. El celular habla directo con tu televisor. Usa el mouse solo en el Wi-Fi de tu casa; si dejas de usarlo, apaga «Depuración por USB».</div>
+<p style="font-size:7.6pt;color:#53615F;margin-top:3mm">App independiente, sin relación con Google ni con los fabricantes de televisores. Android TV, Google TV y YouTube son marcas de Google LLC. Netflix, Prime Video y Disney+ son marcas de sus dueños.</p><div class="pie"><span>Manual de Control TV</span><span>8</span></div></section>
+<script>
+const P=[["Abre la configuración","En la tele, entra en el <b>engranaje</b>, casi siempre arriba a la derecha.",601],["Entra en «Sistema»","En televisores antiguos: <b>Preferencias del dispositivo</b>."],["Entra en «Acerca de»","También puede decir <b>Información</b>.",538],["Pulsa OK 7 veces","Sobre <b>Compilación del SO de Android TV</b> o <b>Número de compilación</b>.",664],["Vuelve atrás","Entra en <b>Opciones del programador</b> (o <b>para desarrolladores</b>).",601],["Enciende «Depuración por USB»","Si el televisor pregunta, <b>acepta</b>.",601],["Toca «Conectar» en el celular","En la tele, marca <b>Permitir siempre</b> y elige <b>Permitir</b>.",601]]
+document.getElementById('p').innerHTML=P.map(([h,t,y],i)=>`<div class="paso"><div><h3><i>${i+1}</i>${h}</h3><p>${t}</p></div>${y?`<div class="tele"><img src="../video/guia${i+1}.png" style="width:48.7mm;left:-2.4mm;top:${-y*48.7/1080}mm"></div>`:''}</div>`).join('')
+</script></html>
