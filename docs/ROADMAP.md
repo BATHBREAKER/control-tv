@@ -10,7 +10,7 @@ App Android para controlar por Wi-Fi cualquier Android TV / Google TV: botones, 
 - Volumen, silencio, encendido, flechas, Inicio, Atrás y reproducción.
 - En español, sin cuentas, sin anuncios y sin instalar una app en el TV.
 
-**Fuera de alcance:** televisores que no son Android TV / Google TV, control fuera de casa, duplicar pantalla.
+**Fuera de alcance:** control fuera de casa, duplicar pantalla. Hoy solo funciona con Android TV / Google TV; LG y Samsung están en la fase 4.
 
 ## Cómo funciona
 
@@ -78,3 +78,10 @@ Marcado = comprobado en el Blaupunkt o en el Xiaomi.
 - [x] Firma definitiva, ícono, ficha y política de privacidad (`docs/play/GUIA.md`)
 - [ ] Publicar la política en una página web
 - [ ] Google Play
+
+### Fase 4: otras marcas
+Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `docs/superpowers/plans/2026-12-30-lg-samsung.md`.
+- [ ] LG (webOS) por Wi-Fi: botones, volumen, mouse, texto y apps
+- [ ] Samsung (Tizen, 2016 o posterior) por Wi-Fi: botones, texto y apps
+- [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
+- [ ] Infrarrojo, para celulares con emisor y televisores sin Wi-Fi. Códigos: Flipper-IRDB (CC0)
