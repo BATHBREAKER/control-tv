@@ -81,7 +81,7 @@ Marcado = comprobado en el Blaupunkt o en el Xiaomi.
 
 ### Fase 4: otras marcas
 Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `docs/superpowers/plans/2026-12-30-lg-samsung.md`.
-- [ ] LG (webOS) por Wi-Fi: botones, volumen, mouse, texto y apps
-- [ ] Samsung (Tizen, 2016 o posterior) por Wi-Fi: botones, texto y apps
+- [x] LG (webOS) por Wi-Fi: botones, volumen, mouse, texto y apps (TV simulado, `FakeSmartTvs`)
+- [x] Samsung (Tizen, 2016 o posterior) por Wi-Fi: botones, texto y apps (TV simulado, `FakeSmartTvs`)
 - [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
 - [ ] Infrarrojo, para celulares con emisor y televisores sin Wi-Fi. Códigos: Flipper-IRDB (CC0)

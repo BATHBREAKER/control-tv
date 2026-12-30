@@ -25,7 +25,7 @@ object LgTv {
 
     fun identify(host: String, identity: Identity, securePort: Int = SECURE_PORT, plainPort: Int = PLAIN_PORT): TvInfo? {
         for (tls in listOf(true, false)) runCatching {
-            WebSocket.connect(host, if (tls) securePort else plainPort, "/", tls, identity, null, 1500).use { socket ->
+            WebSocket.connect(host, if (tls) securePort else plainPort, "/", tls, identity, null, 1500, 3000).use { socket ->
                 val hello = ask(socket, "hello").optJSONObject("payload") ?: return@runCatching
                 if (!hello.optString("deviceOS").equals("webOS", true)) return@runCatching
                 val model = runCatching { ask(socket, "request", "system/getSystemInfo").getJSONObject("payload").getString("modelName") }.getOrNull()
@@ -54,8 +54,8 @@ object LgTv {
                 val pin = socket.peer?.let(TvTls::fingerprint)
                 val input = openInput(socket, host, if (tls) securePort else null, identity, pin)
                 try {
-                    val mac = runCatching { macIn(ask(socket, "request", "com.webos.service.connectionmanager/getinfo").getJSONObject("payload")) }.getOrNull()
-                    return Link(socket, input, Credentials(key, pin, tls, mac ?: saved?.mac), listener)
+                    val macs = runCatching { macsIn(ask(socket, "request", "com.webos.service.connectionmanager/getinfo").getJSONObject("payload")) }.getOrDefault(emptyList())
+                    return Link(socket, input, Credentials(key, pin, tls, macs.ifEmpty { saved?.macs.orEmpty() }), listener)
                 } catch (e: Exception) { input.close(); throw e }
             } catch (e: Exception) { socket.close(); throw e }
         }
@@ -73,7 +73,8 @@ object LgTv {
         return WebSocket.connect(host, port, path, securePort != null, identity, pin, ANSWER_MS)
     }
 
-    private fun macIn(info: JSONObject): String? = listOf("wifiInfo", "wiredInfo").firstNotNullOfOrNull { info.optJSONObject(it)?.optString("macAddress")?.takeIf(String::isNotEmpty) }
+    /** Las dos: el TV solo despierta por la conexión que esté usando. */
+    private fun macsIn(info: JSONObject) = listOf("wifiInfo", "wiredInfo").mapNotNull { info.optJSONObject(it)?.optString("macAddress")?.takeIf(::isMac) }
 
     /** Devuelve la clave con la que el TV reconocerá a este celular. */
     private fun register(socket: WebSocket, key: String?, signed: Boolean): String {

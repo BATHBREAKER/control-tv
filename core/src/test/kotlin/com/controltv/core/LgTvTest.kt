@@ -52,7 +52,7 @@ class LgTvTest {
                                 if (unsignedLacksInput && !signed) send("""{"id":"${got.getString("id")}","type":"error","error":"401 insufficient permissions"}""")
                                 else reply("response", JSONObject().put("socketPath", "ws://$inputHost:$port/boton"))
                             uri == "audio/getVolume" -> reply("response", JSONObject(if (nested) """{"volumeStatus":{"volume":7,"muteStatus":true}}""" else """{"volume":12,"muted":false}"""))
-                            uri.endsWith("getinfo") -> reply("response", JSONObject("""{"wifiInfo":{"macAddress":"aa:bb:cc:dd:ee:ff"}}"""))
+                            uri.endsWith("getinfo") -> reply("response", JSONObject("""{"wifiInfo":{"macAddress":"aa:bb:cc:dd:ee:ff"},"wiredInfo":{"macAddress":"aa:bb:cc:dd:ee:00"},"p2pInfo":{"macAddress":null}}"""))
                             uri.endsWith("launch") && got.getJSONObject("payload").getString("id") == "amazon" ->
                                 send("""{"id":"${got.getString("id")}","type":"error","error":"500 no such app"}""")
                             else -> { seen += "$uri ${got.optJSONObject("payload") ?: "{}"}"; reply("response", JSONObject("""{"returnValue":true}""")) }
@@ -75,7 +75,7 @@ class LgTvTest {
 
     @Test fun pairsAndReusesKey() = Tv().use { fake ->
         val first = open(fake).use { it.credentials }
-        assertEquals(Credentials("clave", TvTls.fingerprint(tv.certificate), true, "aa:bb:cc:dd:ee:ff"), first)
+        assertEquals(Credentials("clave", TvTls.fingerprint(tv.certificate), true, listOf("aa:bb:cc:dd:ee:ff", "aa:bb:cc:dd:ee:00")), first)
         assertFalse(fake.registers.poll()!!.getJSONObject("manifest").has("signatures"))
         open(fake, first).close()
         assertEquals("clave", fake.registers.poll()!!.getString("client-key"))
@@ -89,13 +89,13 @@ class LgTvTest {
     @Test fun rejectedPromptThrowsNotAllowed() {
         Tv(deny = true).use { assertThrows(NotAllowed::class.java) { open(it) } }
         // El TV olvidó la clave: hay que explicarlo en pantalla, no esperar en silencio.
-        Tv().use { assertThrows(NotAllowed::class.java) { open(it, Credentials("vieja", null, true, null)) } }
+        Tv().use { assertThrows(NotAllowed::class.java) { open(it, Credentials("vieja", null, true)) } }
     }
 
     @Test fun usesPlainOnlyForTvsThatNeverWereSecure() = Tv(secure = false).use { fake ->
         LgTv.connect("127.0.0.1", phone, null, Recorder(), nowhere, fake.server.port).use { assertEquals(false, it.credentials.secure); assertNull(it.credentials.pin) }
         val before = fake.server.connections.get()
-        assertThrows(Exception::class.java) { LgTv.connect("127.0.0.1", phone, Credentials("clave", "00", true, null), Recorder(), nowhere, fake.server.port) }
+        assertThrows(Exception::class.java) { LgTv.connect("127.0.0.1", phone, Credentials("clave", "00", true), Recorder(), nowhere, fake.server.port) }
         assertEquals(before, fake.server.connections.get())
     }
 

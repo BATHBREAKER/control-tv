@@ -24,7 +24,7 @@ class SavedTvs(context: Context) {
             Tv(
                 it.getString("id"), it.getString("name"), it.getString("host"), it.getString("pin"), it.optBoolean("pointer"),
                 Brand.entries.find { brand -> brand.name == it.optString("brand") } ?: Brand.ANDROID,
-                it.optJSONObject("credentials")?.let { c -> Credentials(c.text("secret"), c.text("pin"), c.optBoolean("secure"), c.text("mac")) },
+                it.optJSONObject("credentials")?.let { c -> Credentials(c.text("secret"), c.text("pin"), c.optBoolean("secure"), c.optString("macs").split(',').filter { mac -> mac.isNotEmpty() }) },
             )
         }
     }.getOrDefault(emptyList())
@@ -39,7 +39,7 @@ class SavedTvs(context: Context) {
         val list = JSONArray()
         tvs.forEach {
             val tv = JSONObject().put("id", it.id).put("name", it.name).put("host", it.host).put("pin", it.pin).put("pointer", it.pointer).put("brand", it.brand.name)
-            it.credentials?.let { c -> tv.put("credentials", JSONObject().put("secret", c.secret).put("pin", c.pin).put("secure", c.secure).put("mac", c.mac)) }
+            it.credentials?.let { c -> tv.put("credentials", JSONObject().put("secret", c.secret).put("pin", c.pin).put("secure", c.secure).put("macs", c.macs.joinToString(","))) }
             list.put(tv)
         }
         prefs.edit().putString("list", list.toString()).apply()

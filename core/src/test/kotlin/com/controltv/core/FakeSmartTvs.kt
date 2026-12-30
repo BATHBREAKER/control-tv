@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * Un LG y un Samsung simulados para probar la app en el emulador: `FakeSmartTvs <carpeta>`. Escribe en pantalla lo que reciben.
- * Si existe `<carpeta>/rechazo`, niegan el permiso; con `<carpeta>/apagado`, cortan todo. Aceptan a los 4 segundos. No la ejecuta Gradle.
+ * Si existe `<carpeta>/rechazo`, niegan el permiso; con `<carpeta>/apagado`, cortan todo. Con `<carpeta>/mudo`, el LG acepta la conexión y no contesta. Aceptan a los 4 segundos. No la ejecuta Gradle.
  */
 object FakeSmartTvs {
     private lateinit var folder: File
@@ -15,7 +15,8 @@ object FakeSmartTvs {
     @JvmStatic fun main(args: Array<String>) {
         folder = File(args[0])
         val identity = Identity.loadOrCreate(folder)
-        FakeWs(identity, 3001) { lg() }
+        if (args.getOrNull(1) != "colgado") FakeWs(identity, 3001) { lg() }
+        else java.net.ServerSocket(3001, 50, java.net.InetAddress.getLoopbackAddress())   // acepta y no contesta ni al cifrado
         FakeWs(identity, 8002) { samsung() }
         val info = """{"device":{"type":"Samsung SmartTV","id":"uuid:sam","name":"Samsung Cuarto","wifiMac":"aa:bb:cc:dd:ee:01","TokenAuthSupport":"true"}}"""
         FakeWs(port = 8001, answer = { if (has("apagado")) "" else "HTTP/1.1 200 OK\r\nContent-Length: ${info.length}\r\n\r\n$info" }) { }
@@ -28,6 +29,7 @@ object FakeSmartTvs {
     private fun FakeWs.Connection.lg() {
         if (has("apagado")) return
         dieWhenOff()
+        if (has("mudo")) { while (receive() != null) Unit; return }
         if (path == "/boton") { while (true) log("LG " + (receive() ?: return)) }
         while (true) {
             val got = JSONObject(receive() ?: return)

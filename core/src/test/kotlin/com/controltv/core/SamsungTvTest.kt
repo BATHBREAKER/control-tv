@@ -43,7 +43,7 @@ class SamsungTvTest {
 
     @Test fun savesSendsAndReplacesToken() = Tv().use { fake ->
         val first = open(fake).use { it.credentials }
-        assertEquals(Credentials("123", TvTls.fingerprint(tv.certificate), true, "aa:bb:cc:dd:ee:ff"), first)
+        assertEquals(Credentials("123", TvTls.fingerprint(tv.certificate), true, listOf("aa:bb:cc:dd:ee:ff")), first)
         assertEquals("/api/v2/channels/samsung.remote.control?name=Q29udHJvbCBUVg%3D%3D", fake.paths.poll())
         assertEquals("123", open(fake, first.copy(secret = "viejo")).use { it.credentials.secret })
         assertTrue(fake.paths.poll()!!.endsWith("&token=viejo"))
@@ -51,11 +51,20 @@ class SamsungTvTest {
     }
 
     @Test fun keepsTokenWhenTvSendsNone() = Tv(token = null).use { fake ->
-        assertEquals("mio", open(fake, Credentials("mio", null, true, null)).use { it.credentials.secret })
+        assertEquals("mio", open(fake, Credentials("mio", null, true)).use { it.credentials.secret })
     }
 
     @Test fun deniedThrowsNotAllowed() {
         for (event in listOf("ms.channel.unauthorized", "ms.channel.timeOut")) Tv(event = event).use { assertThrows(NotAllowed::class.java) { open(it) } }
+    }
+
+    /** Un TV ya vinculado que tarda en arrancar no perdió el permiso: hay que reintentar. */
+    @Test fun silenceFromPairedTvIsNotARefusal() = Tv(event = "nada").use { fake ->
+        SamsungTv.knownMs = 500
+        try {
+            val error = assertThrows(Exception::class.java) { open(fake, Credentials("123", null, true)) }
+            assertFalse(error is NotAllowed)
+        } finally { SamsungTv.knownMs = 30_000 }
     }
 
     @Test fun waitingForApprovalCanBeCancelled() = Tv(event = "nada").use { fake ->
@@ -70,7 +79,7 @@ class SamsungTvTest {
         assertFalse(open(fake).use { it.credentials.secure })
         assertEquals(0, fake.secure.connections.get())
         // Vinculado con cifrado: aunque el TV diga ahora que no lo admite, no se baja.
-        assertTrue(open(fake, Credentials("123", null, true, null)).use { it.credentials.secure })
+        assertTrue(open(fake, Credentials("123", null, true)).use { it.credentials.secure })
         assertEquals(1, fake.secure.connections.get())
     }
 

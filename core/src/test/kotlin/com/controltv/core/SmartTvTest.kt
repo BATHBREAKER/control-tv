@@ -1,10 +1,13 @@
 package com.controltv.core
 
 import org.junit.Assert.*
+import org.junit.ClassRule
 import org.junit.Test
 import java.net.ServerSocket
 
 class SmartTvTest {
+    companion object { @ClassRule @JvmField val folder = WebSocketTest.folder }
+
     @Test fun magicPacketRepeatsTheAddress() {
         val mac = hex("aabbccddeeff")
         for (text in listOf("AA:bb:cc:dd:ee:ff", "aa-bb-cc-dd-ee-ff")) {
@@ -28,6 +31,11 @@ class SmartTvTest {
         }
         assertTrue((System.nanoTime() - start) / 1e9 < 10)
         mute.close(); web.close()
+    }
+
+    /** Un equipo que manda señales sin parar no puede dejar la búsqueda corriendo para siempre. */
+    @Test(timeout = 15_000) fun chattyDeviceDoesNotStallTheSearch() = FakeWs { while (true) { ping(); Thread.sleep(100) } }.use { server ->
+        assertNull(LgTv.identify("127.0.0.1", WebSocketTest.phone, server.port, server.port))
     }
 }
 

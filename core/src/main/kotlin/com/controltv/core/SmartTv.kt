@@ -19,8 +19,8 @@ enum class Brand(val label: String, val features: Set<Feature>) {
 
 enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }
 
-/** Lo que hay que recordar de un televisor vinculado. [secret] es la clave que dio el TV; [pin], la huella de su certificado. */
-data class Credentials(val secret: String?, val pin: String?, val secure: Boolean, val mac: String?)
+/** Lo que hay que recordar de un televisor vinculado. [secret] es la clave que dio el TV; [pin], la huella de su certificado; [macs], las de sus conexiones por cable y Wi-Fi. */
+data class Credentials(val secret: String?, val pin: String?, val secure: Boolean, val macs: List<String> = emptyList())
 
 /** Nadie aceptó el aviso en el televisor, o el televisor olvidó a este celular. */
 class NotAllowed : Exception("No se aceptó el permiso en el televisor")
@@ -76,9 +76,12 @@ internal abstract class SmartLink(private val listener: SmartTv.Listener) : Smar
     }
 }
 
+private val macShape = Regex("[0-9a-fA-F]{2}([:-][0-9a-fA-F]{2}){5}")
+internal fun isMac(text: String) = text.matches(macShape)
+
 /** El mensaje que despierta por la red a un equipo apagado. */
 fun magicPacket(mac: String): ByteArray {
-    require(mac.matches(Regex("[0-9a-fA-F]{2}([:-][0-9a-fA-F]{2}){5}"))) { "MAC inválida" }
+    require(isMac(mac)) { "MAC inválida" }
     val address = hex(mac.filter { it != ':' && it != '-' })
     return ByteArray(102) { if (it < 6) -1 else address[it % 6] }
 }

@@ -1,6 +1,6 @@
 # LG y Samsung por Wi-Fi: diseño
 
-**Estado:** propuesto. Escrito leyendo proyectos abiertos; nada se ha probado aún en un LG o un Samsung real.
+**Estado:** programado y probado con televisores simulados (tareas 1 a 7 del plan). Nada se ha probado aún en un LG o un Samsung real.
 
 ## Para qué
 
@@ -32,7 +32,7 @@ Que Control TV sirva también en casas con televisores LG (webOS) y Samsung (Tiz
 
 **Samsung.** `http://TV:8001/api/v2/` describe el televisor. El control es un WebSocket en `wss://TV:8002`, que entrega un `token`; los modelos sin token usan `ws://TV:8001`.
 
-**Encender.** Wake-on-LAN a la MAC guardada al vincular. Depende de un ajuste del televisor; la app lo explica y no promete que encendió.
+**Encender.** Wake-on-LAN a las MAC guardadas al vincular (en LG, la del cable y la del Wi-Fi). Depende de un ajuste del televisor; la app lo explica y no promete que encendió.
 
 ## Caminos considerados
 
@@ -57,5 +57,5 @@ Que Control TV sirva también en casas con televisores LG (webOS) y Samsung (Tiz
 ## Riesgos abiertos
 
 1. **Sin televisor de prueba.** Los simulados prueban que hacemos lo que creemos que es el protocolo, no que el TV lo acepte. La compatibilidad se anuncia después de la lista de comprobación real.
-2. **Registro de LG.** Los proyectos abiertos usan un registro firmado que se presenta como «LG Remote App» de LG Electronics. La app intenta primero uno sin firma, con el nombre «Control TV», y usa el firmado solo si el TV rechaza el otro. Revisar esto antes de publicar en Google Play.
+2. **Registro de LG.** Los proyectos abiertos usan un registro firmado que se presenta como «LG Remote App» de LG Electronics. La app intenta primero uno sin firma, que no lleva nombre, y usa el firmado si el TV rechaza el otro o no le permite los botones; en ese segundo caso el TV puede preguntar dos veces. Revisar esto antes de publicar en Google Play.
 3. **Samsung cambia entre modelos.** Algunos piden permiso en cada conexión; se corrige en el TV con «Notificación de acceso → Solo la primera vez».

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -194,6 +195,9 @@ private val Tv.place get() = info.place
 /** LG y Samsung no usan código: se acepta un aviso en el televisor. */
 @Composable private fun ApproveScreen(screen: Screen.Pair, model: AppModel) = Box(Modifier.fillMaxSize()) {
     val waiting = screen.step == PairStep.APPROVE
+    // Buscar el control original toma tiempo: que la pantalla no se apague mientras tanto.
+    val view = LocalView.current
+    DisposableEffect(waiting) { view.keepScreenOn = waiting; onDispose { view.keepScreenOn = false } }
     FaintSeven(Modifier.align(Alignment.TopEnd).padding(top = 80.dp, end = 16.dp).size(150.dp))
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {

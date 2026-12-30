@@ -4,9 +4,11 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.EOFException
+import java.io.FilterInputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -14,8 +16,8 @@ import java.util.Base64
 import javax.net.ssl.SSLSocket
 
 /** Lo mínimo de WebSocket (RFC 6455) que usan LG y Samsung: mensajes de texto, con o sin cifrado. */
-class WebSocket private constructor(private val socket: Socket) : Closeable {
-    private val input = BufferedInputStream(socket.getInputStream())
+class WebSocket private constructor(private val socket: Socket, limitMs: Int?) : Closeable {
+    private val input = BufferedInputStream(if (limitMs == null) socket.getInputStream() else Limited(socket, limitMs))
     private val writeLock = Any()
 
     /** El certificado del TV; null si la conexión no va cifrada. */
@@ -95,6 +97,18 @@ class WebSocket private constructor(private val socket: Socket) : Closeable {
 
     override fun close() = socket.close()
 
+    /** Corta en total a los [limitMs], aunque el otro equipo siga mandando algo. */
+    private class Limited(private val socket: Socket, limitMs: Int) : FilterInputStream(socket.getInputStream()) {
+        private val end = System.nanoTime() + limitMs * 1_000_000L
+        private fun check() {
+            val left = (end - System.nanoTime()) / 1_000_000
+            if (left <= 0) throw SocketTimeoutException("tardó demasiado")
+            socket.soTimeout = left.toInt().coerceAtLeast(1)
+        }
+        override fun read(): Int { check(); return super.read() }
+        override fun read(b: ByteArray, off: Int, len: Int): Int { check(); return super.read(b, off, len) }
+    }
+
     companion object {
         private const val CONTINUATION = 0
         private const val TEXT = 1
@@ -107,8 +121,8 @@ class WebSocket private constructor(private val socket: Socket) : Closeable {
         private const val MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         private val random = SecureRandom()
 
-        /** Con [pin] solo se acepta ese certificado. [timeoutMs] vale para conectar y queda como [WebSocket.timeoutMs]. */
-        fun connect(host: String, port: Int, path: String, tls: Boolean, identity: Identity, pin: String?, timeoutMs: Int = 5000): WebSocket {
+        /** Con [pin] solo se acepta ese certificado. [timeoutMs] vale para conectar y queda como [WebSocket.timeoutMs]; [limitMs] limita la conversación entera. */
+        fun connect(host: String, port: Int, path: String, tls: Boolean, identity: Identity, pin: String?, timeoutMs: Int = 5000, limitMs: Int? = null): WebSocket {
             val socket = if (tls) TvTls.connect(host, port, identity, pin, timeoutMs) else Socket().apply {
                 try {
                     connect(InetSocketAddress(host, port), timeoutMs)
@@ -117,7 +131,7 @@ class WebSocket private constructor(private val socket: Socket) : Closeable {
                 } catch (e: Exception) { close(); throw e }
             }
             try {
-                return WebSocket(socket).apply { greet(host, port, path) }
+                return WebSocket(socket, limitMs).apply { greet(host, port, path) }
             } catch (e: Exception) {
                 socket.close()
                 throw e

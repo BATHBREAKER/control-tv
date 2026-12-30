@@ -1,6 +1,6 @@
 # LG y Samsung por Wi-Fi: plan de implementación
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Controlar televisores LG webOS y Samsung Tizen (2016+) desde la misma app y la misma lista.
 
@@ -57,10 +57,10 @@ class WebSocket private constructor(...) : Closeable {
 ```
 `FakeWs(tls: Boolean, talk: (Connection) -> Unit)`, con `port`, `Connection.path`, `send`, `sendFragmented`, `ping`, `receive`.
 
-- [ ] Pruebas que fallan: `echoesText` (`"ñandú 😀 \"x\""` ida y vuelta); `readsLongMessages` (125, 126, 65 535 y 65 536 bytes); `joinsFragmentsAroundPing` (fragmento, ping, fragmento → un mensaje y un pong enviado); `clientFramesAreMasked`; `rejectsBadHandshake` (respuesta 403 o `Sec-WebSocket-Accept` incorrecto → `IOException`); `rejectsHugeMessage` (más de 8 MiB → `IOException`); `wrongPinFails` (`TvIdentityChanged` en la cadena de causas).
-- [ ] `./gradlew :core:test --tests '*WebSocketTest'` → falla por no compilar.
-- [ ] Implementar. Con `tls`, usar `TvTls.connect`.
-- [ ] Repetir la prueba → pasa. Commit: `Agrega un cliente WebSocket mínimo`.
+- [x] Pruebas que fallan: `echoesText` (`"ñandú 😀 \"x\""` ida y vuelta); `readsLongMessages` (125, 126, 65 535 y 65 536 bytes); `joinsFragmentsAroundPing` (fragmento, ping, fragmento → un mensaje y un pong enviado); `clientFramesAreMasked`; `rejectsBadHandshake` (respuesta 403 o `Sec-WebSocket-Accept` incorrecto → `IOException`); `rejectsHugeMessage` (más de 8 MiB → `IOException`); `wrongPinFails` (`TvIdentityChanged` en la cadena de causas).
+- [x] `./gradlew :core:test --tests '*WebSocketTest'` → falla por no compilar.
+- [x] Implementar. Con `tls`, usar `TvTls.connect`.
+- [x] Repetir la prueba → pasa. Commit: `Agrega un cliente WebSocket mínimo`.
 
 ### Task 2: Contrato común y encendido
 
@@ -95,8 +95,8 @@ fun magicPacket(mac: String): ByteArray   // IllegalArgumentException si la MAC 
 fun wakeOnLan(mac: String)                // 3 envíos UDP a 255.255.255.255:9
 ```
 
-- [ ] Prueba `magicPacket("AA:bb:cc:dd:ee:ff")`: 102 bytes, seis `0xFF` y 16 veces la MAC; acepta `-` como separador; `"x"` lanza el error.
-- [ ] Ejecutarla → falla; implementar; ejecutarla → pasa. Commit: `Define el contrato para otras marcas`.
+- [x] Prueba `magicPacket("AA:bb:cc:dd:ee:ff")`: 102 bytes, seis `0xFF` y 16 veces la MAC; acepta `-` como separador; `"x"` lanza el error.
+- [x] Ejecutarla → falla; implementar; ejecutarla → pasa. Commit: `Define el contrato para otras marcas`.
 
 ### Task 3: Cliente LG
 
@@ -123,9 +123,9 @@ Protocolo:
 - Apps (`com.webos.applicationManager/launch`): `youtube.leanback.v4`, `netflix`, `amazon`, `com.disney.disneyplus-prod`. **Por confirmar en un TV real.**
 - MAC: `com.webos.service.connectionmanager/getinfo`; si falla, `null`.
 
-- [ ] Pruebas contra `FakeWs`: `pairsAndReturnsKey`; `reusesSavedKey`; `fallsBackToSignedManifest`; `rejectedPromptThrowsNotAllowed`; `usesPlainOnlyWhenSecureFailsAndNoSavedSecure`; `neverDowngrades` (guardado `secure=true` y solo hay `ws` → error, sin conexiones a `ws`); `volumeInBothShapes`; `everyKeyIsMappedOrIgnored` (recorre `Key.entries` sin excepción y compara la tabla); `typesUnicode`; `mouseMessages`; `foreignInputSocketIsRefused`; `missingAppReturnsFalse`; `closedByTvNotifiesOnce`.
-- [ ] Ejecutar `--tests '*LgTvTest'` → falla; implementar; ejecutar → pasa.
-- [ ] Añadir `aiowebostv` (Apache 2.0) y `lgtv2` (MIT) a `LICENCIAS.md`. Commit: `Controla televisores LG`.
+- [x] Pruebas contra `FakeWs`: `pairsAndReturnsKey`; `reusesSavedKey`; `fallsBackToSignedManifest`; `rejectedPromptThrowsNotAllowed`; `usesPlainOnlyWhenSecureFailsAndNoSavedSecure`; `neverDowngrades` (guardado `secure=true` y solo hay `ws` → error, sin conexiones a `ws`); `volumeInBothShapes`; `everyKeyIsMappedOrIgnored` (recorre `Key.entries` sin excepción y compara la tabla); `typesUnicode`; `mouseMessages`; `foreignInputSocketIsRefused`; `missingAppReturnsFalse`; `closedByTvNotifiesOnce`.
+- [x] Ejecutar `--tests '*LgTvTest'` → falla; implementar; ejecutar → pasa.
+- [x] Añadir `aiowebostv` (Apache 2.0) y `lgtv2` (MIT) a `LICENCIAS.md`. Commit: `Controla televisores LG`.
 
 ### Task 4: Cliente Samsung
 
@@ -145,8 +145,8 @@ Protocolo:
 - Apps: YouTube `111299001912`, Netflix `3201907018807`, Prime Video `3201910019365`, Disney+ `3201901017640`. **Por confirmar en un TV real.**
 - `features` vacío.
 
-- [ ] Pruebas: `identifiesTv`; `ignoresOtherDevices`; `savesToken`; `sendsSavedToken`; `replacesToken`; `deniedThrowsNotAllowed`; `usesPlainWithoutTokenSupport`; `neverDowngrades`; `everyKeyIsMappedOrIgnored`; `typesUnicode`; `closedByTvNotifiesOnce`.
-- [ ] Ejecutar `--tests '*SamsungTvTest'` → falla; implementar; ejecutar → pasa. Commit: `Controla televisores Samsung`.
+- [x] Pruebas: `identifiesTv`; `ignoresOtherDevices`; `savesToken`; `sendsSavedToken`; `replacesToken`; `deniedThrowsNotAllowed`; `usesPlainWithoutTokenSupport`; `neverDowngrades`; `everyKeyIsMappedOrIgnored`; `typesUnicode`; `closedByTvNotifiesOnce`.
+- [x] Ejecutar `--tests '*SamsungTvTest'` → falla; implementar; ejecutar → pasa. Commit: `Controla televisores Samsung`.
 
 ### Task 5: Encontrar y guardar
 
@@ -154,10 +154,10 @@ Protocolo:
 
 **Interfaces — Produces:** `TvInfo(id, name, host, brand: Brand = Brand.ANDROID)`; `Tv(..., brand: Brand = Brand.ANDROID, credentials: Credentials? = null)`; `Finder.identify(host): TvInfo?`, que prueba Android TV, LG y Samsung en ese orden y lo usa también `addByIp`.
 
-- [ ] En `core`, probar que `LgTv.identify` y `SamsungTv.identify` devuelven `null` ante un servidor HTTP ajeno, uno mudo y un puerto cerrado, en menos de 5 s.
-- [ ] `Finder.neighbours`: comprobar 6467, 3001, 3000 y 8001 dentro del `Semaphore(48)` actual e identificar solo donde responda alguno. El anuncio mDNS queda igual.
-- [ ] `SavedTvs`: leer los campos nuevos con `opt…`; una lista guardada por la 1.1.1 carga como `ANDROID`.
-- [ ] `./gradlew :core:test :app:assembleDebug` → pasa. Commit: `Encuentra y guarda televisores LG y Samsung`.
+- [x] En `core`, probar que `LgTv.identify` y `SamsungTv.identify` devuelven `null` ante un servidor HTTP ajeno, uno mudo y un puerto cerrado, en menos de 5 s.
+- [x] `Finder.neighbours`: comprobar 6467, 3001, 3000 y 8001 dentro del `Semaphore(48)` actual e identificar solo donde responda alguno. El anuncio mDNS queda igual.
+- [x] `SavedTvs`: leer los campos nuevos con `opt…`; una lista guardada por la 1.1.1 carga como `ANDROID`.
+- [x] `./gradlew :core:test :app:assembleDebug` → pasa. Commit: `Encuentra y guarda televisores LG y Samsung`.
 
 ### Task 6: Vincular, conectar y encender
 
@@ -165,22 +165,22 @@ Protocolo:
 
 **Interfaces — Produces:** `PairStep.APPROVE`; `UiState.features: Set<Feature>`; `TvApp.stream: StreamApp`; `private var smart: SmartTv?`.
 
-- [ ] `startPairing`: con LG o Samsung, paso `APPROVE` y `connect(saved = null)` en `io`; al terminar, guardar las `Credentials` y abrir. `NotAllowed` → «No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor.» Volver atrás cierra la conexión pendiente.
-- [ ] `link`: bucle propio `linkSmart(tv)` con la misma espera entre intentos y la misma búsqueda de IP nueva. Guardar las credenciales si cambian. `NotAllowed` → `startPairing`; `TvIdentityChanged` → como hoy.
-- [ ] Con `Feature.MOUSE`, `pointer = PointerState.Ready`; `movePointer`, `click`, `holdClick`, `scroll`, `press`, `digit`, `open` y `type` van a `smart` cuando exista. El mouse no puede escribir en la red desde el hilo principal: usar una cola que sume los movimientos pendientes.
-- [ ] `press(Key.POWER)` sin conexión y con MAC → `wakeOnLan` y el aviso «Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.»
-- [ ] `unlink` cierra `smart`.
-- [ ] Comprobar en el emulador con `FakeWs` en modo LG y Samsung: vincular, rechazar, botones, apagar el simulado (→ «Reintentando») y encenderlo (→ «Conectado»). Repetir con `FakeTv` para Android TV. Commit: `Conecta televisores LG y Samsung desde la app`.
+- [x] `startPairing`: con LG o Samsung, paso `APPROVE` y `connect(saved = null)` en `io`; al terminar, guardar las `Credentials` y abrir. `NotAllowed` → «No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor.» Volver atrás cierra la conexión pendiente.
+- [x] `link`: bucle propio `linkSmart(tv)` con la misma espera entre intentos y la misma búsqueda de IP nueva. Guardar las credenciales si cambian. `NotAllowed` → `startPairing`; `TvIdentityChanged` → como hoy.
+- [x] Con `Feature.MOUSE`, `pointer = PointerState.Ready`; `movePointer`, `click`, `holdClick`, `scroll`, `press`, `digit`, `open` y `type` van a `smart` cuando exista. El mouse no puede escribir en la red desde el hilo principal: usar una cola que sume los movimientos pendientes.
+- [x] `press(Key.POWER)` sin conexión y con MAC → `wakeOnLan` y el aviso «Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.»
+- [x] `unlink` cierra `smart`.
+- [x] Comprobar en el emulador con `FakeWs` en modo LG y Samsung: vincular, rechazar, botones, apagar el simulado (→ «Reintentando») y encenderlo (→ «Conectado»). Repetir con `FakeTv` para Android TV. Commit: `Conecta televisores LG y Samsung desde la app`.
 
 ### Task 7: Interfaz
 
 **Files:** Modify `ui/App.kt`, `ui/ControlScreen.kt`, `ui/TouchTab.kt`, `ui/TypeTab.kt`, `ui/Manual.kt`, `ui/About.kt`
 
-- [ ] `PairScreen` en `APPROVE`: «Acepta el aviso que aparece en el televisor», indicador de espera y botón «Intentar de nuevo»; sin casillas de código ni teclado.
-- [ ] LG y Samsung: ocultar `TalkButton`, las invitaciones a activar el mouse y la guía de depuración. Sin `MOUSE`, `TouchTab` queda en «Deslizar» y sin selector. Sin `DELETE`, ocultar «Borrar».
-- [ ] La marca se ve en cada fila de la lista: «LG · 192.168.1.50». Al olvidar un LG o Samsung: «Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.»
-- [ ] Añadir las licencias nuevas a `About.kt`.
-- [ ] Capturas en el emulador de las tres marcas; Android TV debe verse igual que antes. Commit: `Adapta el control a cada marca`.
+- [x] `PairScreen` en `APPROVE`: «Acepta el aviso que aparece en el televisor», indicador de espera y botón «Intentar de nuevo»; sin casillas de código ni teclado.
+- [x] LG y Samsung: ocultar `TalkButton`, las invitaciones a activar el mouse y la guía de depuración. Sin `MOUSE`, `TouchTab` queda en «Deslizar» y sin selector. Sin `DELETE`, ocultar «Borrar».
+- [x] La marca se ve en cada fila de la lista: «LG · 192.168.1.50». Al olvidar un LG o Samsung: «Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.»
+- [x] Añadir las licencias nuevas a `About.kt`.
+- [x] Capturas en el emulador de las tres marcas; Android TV debe verse igual que antes. Commit: `Adapta el control a cada marca`.
 
 ### Task 8: Televisores reales y anuncio
 

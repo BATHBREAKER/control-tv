@@ -36,6 +36,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
@@ -128,12 +129,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         when (val screen = state.value.screen) {
             is Screen.Control -> link(screen.tv)
             is Screen.Tvs -> search()
-            is Screen.Pair -> {}
+            // LG y Samsung: al salir se dejó de esperar el permiso; al volver se pide otra vez.
+            is Screen.Pair -> if (screen.step == PairStep.APPROVE) startPairing(screen.tv)
         }
     }
 
     fun onStop() {
         searchJob?.cancel()
+        if ((state.value.screen as? Screen.Pair)?.step == PairStep.APPROVE) pairJob?.cancel()
         unlink()
     }
 
@@ -226,9 +229,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 state.update { it.copy(screen = Screen.Control(paired, Link.CONNECTING)) }
                 // Se sigue con la misma conexión: algunos Samsung preguntan de nuevo en cada una.
                 link(paired, session)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
             } catch (e: Exception) {
+                ensureActive()   // si ya se canceló, este fallo es de un intento viejo
                 pairStep(
                     PairStep.REFUSED,
                     if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor."
@@ -305,7 +307,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     setLink(tv, Link.READY)
                     throw current.lost.await()
                 } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    ensureActive()   // un intento viejo no debe tocar el televisor que se abrió después
                     if (e is NotAllowed) return@launch startPairing(tv.info, "El televisor pide permiso otra vez.")
                     if (generateSequence<Throwable>(e) { it.cause }.any { it is TvIdentityChanged }) return@launch forgotten(tv)
                 }
@@ -350,6 +352,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     if (tv.pointer && pointer?.isOpen != true) startPointer()
                     lost.await()?.let { throw it }
                 } catch (e: Exception) {
+                    ensureActive()
                     if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
                     refusals = if (e is ClosedAtOnce) refusals + 1 else 0
                     if (e is NotPaired || refusals == 3) {
@@ -458,15 +461,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     // ---- Teclas y texto ----
 
     fun press(key: Key) {
-        val tv = (state.value.screen as? Screen.Control)?.tv
-        if (key == Key.POWER && smart == null && tv != null && tv.brand != Brand.ANDROID) return wake(tv)
+        val screen = state.value.screen as? Screen.Control
+        if (key == Key.POWER && smart == null && screen != null && screen.tv.brand != Brand.ANDROID)
+            return if (screen.link == Link.CONNECTING) notify("Espera a que se conecte el televisor.") else wake(screen.tv)
         viewModelScope.launch(sendOrder) { runCatching { smart?.press(key) ?: remote?.press(key) } }
     }
 
     private fun wake(tv: Tv) {
-        val mac = tv.credentials?.mac ?: return notify("Este televisor solo se puede encender con su control original.")
+        val macs = tv.credentials?.macs.orEmpty()
+        if (macs.isEmpty()) return notify("Este televisor solo se puede encender con su control original.")
         notify("Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.")
-        viewModelScope.launch(io) { runCatching { wakeOnLan(mac) } }
+        viewModelScope.launch(io) { macs.forEach { runCatching { wakeOnLan(it) } } }
     }
 
     fun digit(number: Int) {
