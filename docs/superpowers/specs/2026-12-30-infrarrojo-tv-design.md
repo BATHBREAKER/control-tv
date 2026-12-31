@@ -1,6 +1,6 @@
 # Infrarrojo para televisores: diseño
 
-**Estado:** propuesto, sin código. Los números salen de analizar los dos bancos de códigos el 2026-12-30.
+**Estado:** programado en la 1.4.0 y probado con un emisor simulado; falta comprobarlo con un celular y televisores reales. Los números salen de analizar los dos bancos de códigos el 2026-12-30.
 
 ## Para qué
 
@@ -30,7 +30,7 @@ Si ninguna señal funciona, ofrece repetir más cerca, elegir otra marca o «No 
 
 - Juntos: 640 marcas. 628 tienen subir volumen y, de esas, 598 usan 6 señales distintas o menos.
 - Las señales se prueban de la más repetida a la menos repetida en la marca. Con 3 intentos se cubre el 92 % de los controles Samsung del banco, el 96 % de LG y el 100 % de Sony; en Skyworth, solo el 25 %. Es cobertura del banco, no de los televisores que hay en las casas.
-- Una herramienta en `tools/` filtra, unifica nombres de botones, quita repetidos y genera un solo archivo comprimido para la app (menos de 1 MB). No se usa internet.
+- `BuildIrCodes`, junto a las pruebas de `core/`, filtra, unifica nombres de botones, quita repetidos y genera un solo archivo comprimido para la app (menos de 1 MB). No se usa internet.
 - Alrededor de un tercio de los controles no trae las cuatro flechas con un nombre reconocible.
 
 ## Marcas que se venden en Ecuador

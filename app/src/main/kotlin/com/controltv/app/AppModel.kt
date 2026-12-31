@@ -15,6 +15,8 @@ import com.controltv.core.Brand
 import com.controltv.core.ClosedAtOnce
 import com.controltv.core.Credentials
 import com.controltv.core.Identity
+import com.controltv.core.IrRemote
+import com.controltv.core.IrTv
 import com.controltv.core.Key
 import com.controltv.core.LgTv
 import com.controltv.core.NoVoice
@@ -49,6 +51,7 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.io.IOException
 import java.net.ConnectException
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val TALK_LIMIT_S = 15
 private const val TOO_NEW = "Este televisor usa una versión de VIDAA que la app todavía no puede manejar."
@@ -56,6 +59,8 @@ private const val TOO_NEW = "Este televisor usa una versión de VIDAA que la app
 enum class Link { CONNECTING, READY, RETRYING }
 /** Android TV vincula con un código; LG y Samsung, aceptando un aviso en el televisor; VIDAA no pide nada. */
 enum class PairStep { REQUESTING, CODE, CHECKING, APPROVE, REFUSED }
+
+enum class IrStep { LOADING, TESTING, NOTHING, DONE }
 
 sealed interface PointerState {
     data object Off : PointerState
@@ -70,6 +75,13 @@ sealed interface Screen {
     data object Tvs : Screen
     data class Pair(val tv: TvInfo, val step: PairStep, val error: String? = null) : Screen
     data class Control(val tv: Tv, val link: Link) : Screen
+    /** Marcas con control infrarrojo; null mientras se leen. */
+    data class IrBrands(val names: List<String>? = null) : Screen
+    /** Prueba de señales. [sent]: ya se envió la actual y falta saber si funcionó. [startsWith]: marcas por las que se empieza si [brand] no tiene códigos. */
+    data class IrTest(
+        val brand: String?, val replacing: Tv?, val startsWith: List<String>?, val step: IrStep = IrStep.LOADING, val button: String? = null,
+        val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
+    ) : Screen
 }
 
 data class UiState(
@@ -86,6 +98,8 @@ data class UiState(
     /** Una app del televisor abrió su micrófono y espera la voz. */
     val tvListening: Boolean = false,
     val notice: String? = null,
+    /** El celular tiene emisor infrarrojo. */
+    val infrared: Boolean = false,
 )
 
 /** Apps con botón propio. [link] es el enlace que abre solo esa app; [id], su nombre interno en el TV. */
@@ -116,14 +130,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var pairing: Pairing? = null
     @Volatile private var remote: Remote? = null
     @Volatile private var pointer: Pointer? = null
-    /** El LG, Samsung o VIDAA conectado; con un Android TV es null. */
+    /** El LG, Samsung, VIDAA o televisor por infrarrojo en uso; con un Android TV es null. */
     @Volatile private var smart: SmartTv? = null
     /** Conexión a un LG o Samsung que quizá todavía espera el permiso. */
     @Volatile private var dialing: java.io.Closeable? = null
 
+    private val infrared = Infrared(app)
+    private val irWaiting = AtomicInteger()
+    val ir = IrFlow(app, viewModelScope, state, infrared, sendOrder, ::open)
+
     init {
         val tvs = saved.all()
-        state.update { it.copy(saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
+        state.update { it.copy(infrared = infrared.present, saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
     }
 
     // ---- Ciclo de vida: fuera de pantalla no se mantiene ninguna conexión ----
@@ -134,10 +152,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             is Screen.Tvs -> search()
             // LG y Samsung: al salir se dejó de esperar el permiso; al volver se pide otra vez.
             is Screen.Pair -> if (screen.step == PairStep.APPROVE) startPairing(screen.tv)
+            is Screen.IrBrands, is Screen.IrTest -> {}
         }
     }
 
     fun onStop() {
+        ir.stop()
         searchJob?.cancel()
         if ((state.value.screen as? Screen.Pair)?.step == PairStep.APPROVE) pairJob?.cancel()
         unlink()
@@ -193,6 +213,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun showTvs() {
+        ir.stop()
         unlink()
         pairJob?.cancel()
         closeLater(pairing)
@@ -342,8 +363,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return if (moved == null || moved.host == tv.host) tv else tv.copy(host = moved.host).also(::store)
     }
 
+    /** No hay conexión que mantener: el televisor recibe y nunca contesta. */
+    private fun linkInfrared(tv: Tv) {
+        smart = IrTv(IrRemote.load(tv.credentials?.secret.orEmpty()), infrared::send)
+        setLink(tv, Link.READY)
+    }
+
     private fun link(first: Tv, live: Session? = null) {
         unlink()
+        if (first.brand == Brand.INFRARED) return linkInfrared(first)
         if (first.brand != Brand.ANDROID) return linkSmart(first, live)
         linkJob = viewModelScope.launch {
             var tv = first
@@ -473,7 +501,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val screen = state.value.screen as? Screen.Control
         if (key == Key.POWER && smart == null && screen != null && screen.tv.brand != Brand.ANDROID)
             return if (screen.link == Link.CONNECTING) notify("Espera a que se conecte el televisor.") else wake(screen.tv)
+        if (smart is IrTv) return pressInfrared(key)
         viewModelScope.launch(sendOrder) { runCatching { smart?.press(key) ?: remote?.press(key) } }
+    }
+
+    /** Cada señal tarda una décima de segundo o más: si se acumulan, el volumen seguiría subiendo después de soltar. */
+    private fun pressInfrared(key: Key) {
+        if (irWaiting.get() >= 2) return
+        irWaiting.incrementAndGet()
+        viewModelScope.launch(sendOrder) {
+            try { smart?.press(key) } catch (_: Exception) { notify("El celular no pudo enviar la señal.") } finally { irWaiting.decrementAndGet() }
+        }
     }
 
     private fun wake(tv: Tv) {

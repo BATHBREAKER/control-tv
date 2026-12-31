@@ -7,7 +7,7 @@ import com.controltv.core.TvInfo
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Un televisor vinculado. En Android TV, [pin] es la huella de su certificado y [pointer] indica que el mouse ya se activó; las otras marcas usan [credentials]. */
+/** Un televisor vinculado. En Android TV, [pin] es la huella de su certificado y [pointer] indica que el mouse ya se activó; las otras marcas usan [credentials]. Por infrarrojo, [credentials] guarda las señales de cada botón y [pin], la marca que se eligió. */
 data class Tv(
     val id: String, val name: String, val host: String, val pin: String, val pointer: Boolean = false,
     val brand: Brand = Brand.ANDROID, val credentials: Credentials? = null,

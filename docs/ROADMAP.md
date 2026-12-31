@@ -87,4 +87,5 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [ ] VIDAA nuevos, que piden código y un certificado de Hisense: falta aclarar si se puede usar
 - [ ] Comprobar VIDAA y un Riviera con Google TV en televisores reales
 - [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
-- [ ] Infrarrojo, solo para televisores y en celulares con emisor. Diseño en `docs/superpowers/specs/2026-12-30-infrarrojo-tv-design.md`
+- [x] Infrarrojo, solo para televisores y en celulares con emisor: marcas, prueba de señales, archivos `.ir` (emisor simulado). Diseño en `docs/superpowers/specs/2026-12-30-infrarrojo-tv-design.md`
+- [ ] Comprobar el infrarrojo con un celular y televisores reales, empezando por Indurama y Riviera

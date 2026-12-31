@@ -16,6 +16,7 @@ enum class Brand(val label: String, val features: Set<Feature>) {
     LG("LG", setOf(Feature.MOUSE, Feature.DELETE)),
     SAMSUNG("Samsung", emptySet()),
     VIDAA("VIDAA", emptySet()),
+    INFRARED("Infrarrojo", emptySet()),
 }
 
 enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }

@@ -22,6 +22,7 @@ Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones lle
 - Escribe o dicta desde el celular.
 - Habla por el micrófono del celular para buscar en YouTube o usar el asistente del televisor, si el televisor lo admite.
 - Abre YouTube, Netflix, Prime Video y Disney+.
+- **En prueba:** maneja televisores sin Wi-Fi por infrarrojo, si el celular tiene emisor. Trae códigos de 633 marcas y ayuda a encontrar el correcto.
 - Trae su manual, con cada gesto animado.
 
 ## Cómo se usa

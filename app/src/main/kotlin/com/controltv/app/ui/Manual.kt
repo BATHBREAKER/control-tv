@@ -84,6 +84,13 @@ private val topics = listOf(
         "Se hace **una sola vez** en cada televisor.",
         "La guía te muestra qué elegir en la pantalla. No necesitas cables ni activar nada en el celular.",
     ), guide = true),
+    Topic("Televisores sin Wi-Fi", "Con el infrarrojo del celular", Icons.Outlined.SettingsRemote, listOf(
+        "En la lista de televisores, toca **Agregar por infrarrojo**.",
+        "Elige la **marca**. Si no está, toca «No encuentro mi marca».",
+        "Apunta al televisor con el **borde de arriba** del celular y envía la señal.",
+        "Responde si **subió el volumen**. Si no, prueba la siguiente hasta que obedezca.",
+        "Ponle un nombre y **guárdalo**.",
+    ), note = "¿No ves «Agregar por infrarrojo»? Tu celular no tiene emisor. Muchos Xiaomi, Redmi y POCO lo tienen; los Samsung actuales y los Pixel, no. Si tu televisor es Android TV o Google TV, el Wi-Fi hace más cosas."),
     Topic("Escribir y dictar", "Búsquedas sin sufrir con las flechas", Icons.Outlined.Keyboard, listOf(
         "En el televisor, entra en el lugar donde quieres **escribir**.",
         "En la pestaña **Teclado**, escribe o toca el **micrófono** para dictar.",
@@ -98,9 +105,25 @@ private val topics = listOf(
     )),
 )
 
+private val infraredTopics = listOf(
+    Topic("Usar el infrarrojo", "Igual que el control original", Icons.Outlined.SettingsRemote, listOf(
+        "Apunta al televisor con el **borde de arriba** del celular.",
+        "Quédate a menos de **cinco metros**, sin nada en medio.",
+        "Mantén presionado el **volumen** o una flecha para avanzar más rápido.",
+        "No necesitas Wi-Fi ni internet.",
+    ), note = "El televisor recibe la señal pero no contesta: la app no puede saber si obedeció ni mostrar el volumen. Por infrarrojo no hay mouse, teclado ni voz."),
+    Topic("Algo no funciona", "Soluciones rápidas", Icons.Outlined.Build, listOf(
+        "**No obedece:** acércate y apunta a la parte de abajo del televisor. Quita la funda si tapa el borde del celular.",
+        "**Falla solo un botón:** toca «Probar otro control», aquí en Ayuda.",
+        "**Falta un botón:** ese control no lo trae. Prueba otro.",
+        "**Responden dos televisores:** son de la misma marca. Apunta más de cerca o tapa el sensor de uno.",
+    )),
+)
+
 /** Lo que cambia en LG, Samsung y VIDAA; lo demás se comparte. */
 private fun topicsFor(brand: Brand): List<Topic> {
     if (brand == Brand.ANDROID) return topics
+    if (brand == Brand.INFRARED) return infraredTopics
     val mouse = Feature.MOUSE in brand.features
     val vidaa = brand == Brand.VIDAA
     return listOf(
@@ -135,7 +158,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
 }
 
 /** Manual de la app. [onSetup] abre la guía del mouse; es null si todavía no hay un televisor conectado. */
-@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null) {
+@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     val topics = remember(brand) { topicsFor(brand) }
     val topic = chosen?.let(topics::getOrNull)
@@ -146,6 +169,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
             if (topic == null) {
                 Header("Cómo funciona", "Manual", onClose)
                 topics.forEachIndexed { i, it -> TopicRow(it) { chosen = i } }
+                if (onRetry != null) SoftButton("Probar otro control", Icons.Outlined.Autorenew, onClick = onRetry)
             } else {
                 Header(topic.title, topic.detail) { chosen = null }
                 topic.steps.forEachIndexed { i, step ->

@@ -55,6 +55,7 @@ import com.controltv.app.*
 import com.controltv.app.R
 import com.controltv.core.Brand
 import com.controltv.core.Feature
+import com.controltv.core.IrRemote
 import com.controltv.core.Key
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -65,10 +66,18 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     HELP("Ayuda", Icons.AutoMirrored.Outlined.HelpOutline)
 }
 
+/** Los botones que tiene el control por infrarrojo; null si los tiene todos. */
+val LocalButtons = compositionLocalOf<Set<String>?> { null }
+private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
+
 @Composable fun ControlScreen(ui: UiState, screen: Screen.Control, model: AppModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.REMOTE) }
     var setup by rememberSaveable { mutableStateOf(false) }
     if (setup) return PointerSetup(ui.pointer, model) { setup = false }
+    val infrared = screen.tv.brand == Brand.INFRARED
+    val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else null }
+    val tabs = Tab.entries.filter { !infrared || (it != Tab.TYPE && (it != Tab.TOUCH || arrows.all { a -> a.name in buttons.orEmpty() })) }
+    if (tab !in tabs) tab = Tab.REMOTE
     BackHandler { if (tab != Tab.REMOTE) tab = Tab.REMOTE else model.showTvs() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -80,7 +89,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
                     Box(Modifier.size(8.dp).background(if (ready) Turquoise else MaterialTheme.colorScheme.error, CircleShape))
                     Text(
                         when (screen.link) {
-                            Link.READY -> "Conectado"
+                            Link.READY -> if (infrared) "Infrarrojo: apunta al televisor" else "Conectado"
                             Link.CONNECTING -> "Conectando…"
                             Link.RETRYING -> "Sin respuesta. Reintentando…"
                         },
@@ -88,19 +97,19 @@ private enum class Tab(val label: String, val icon: ImageVector) {
                     )
                 }
             }
-            PressButton("Encender o apagar", Icons.Outlined.PowerSettingsNew, Modifier.size(56.dp), shape = CircleShape, border = Hairline) { model.press(Key.POWER) }
+            CompositionLocalProvider(LocalButtons provides buttons) { PressButton("Encender o apagar", Icons.Outlined.PowerSettingsNew, Modifier.size(56.dp), shape = CircleShape, border = Hairline, key = "POWER") { model.press(Key.POWER) } }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        CompositionLocalProvider(LocalButtons provides buttons) { Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 Tab.REMOTE -> RemotePad(ui, screen.tv.brand, model)
                 Tab.TOUCH -> TouchTab(ui, screen.tv.brand, model) { setup = true }
                 Tab.TYPE -> TypeTab(ui, screen.tv.brand, model) { setup = true }
-                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand)
+                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand, onRetry = if (infrared) ({ model.ir.start(screen.tv.pin.ifEmpty { null }, screen.tv) }) else null)
             }
-        }
+        } }
         HorizontalDivider(color = Silver)
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tab.entries.forEach {
+            tabs.forEach {
                 val active = tab == it
                 val color = if (active) OnTurquoise else Muted
                 Column(
@@ -126,33 +135,33 @@ private enum class Tab(val label: String, val icon: ImageVector) {
             Box(Modifier.size(156.dp).align(Alignment.Center).border(BorderStroke(1.5.dp, Mist), CircleShape))
             HorizontalDivider(Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 1.5.dp, Mist)
             val arrow = Modifier.size(82.dp)
-            PressButton("Arriba", Icons.Outlined.KeyboardArrowUp, arrow.align(Alignment.TopCenter), Color.Transparent, repeat = true) { model.press(Key.UP) }
-            PressButton("Abajo", Icons.Outlined.KeyboardArrowDown, arrow.align(Alignment.BottomCenter), Color.Transparent, repeat = true) { model.press(Key.DOWN) }
-            PressButton("Izquierda", Icons.AutoMirrored.Outlined.KeyboardArrowLeft, arrow.align(Alignment.CenterStart), Color.Transparent, repeat = true) { model.press(Key.LEFT) }
-            PressButton("Derecha", Icons.AutoMirrored.Outlined.KeyboardArrowRight, arrow.align(Alignment.CenterEnd), Color.Transparent, repeat = true) { model.press(Key.RIGHT) }
-            PressButton("OK", null, Modifier.size(88.dp).align(Alignment.Center), Turquoise, CircleShape, label = "OK", big = true) { model.press(Key.OK) }
+            PressButton("Arriba", Icons.Outlined.KeyboardArrowUp, arrow.align(Alignment.TopCenter), Color.Transparent, repeat = true, key = "UP") { model.press(Key.UP) }
+            PressButton("Abajo", Icons.Outlined.KeyboardArrowDown, arrow.align(Alignment.BottomCenter), Color.Transparent, repeat = true, key = "DOWN") { model.press(Key.DOWN) }
+            PressButton("Izquierda", Icons.AutoMirrored.Outlined.KeyboardArrowLeft, arrow.align(Alignment.CenterStart), Color.Transparent, repeat = true, key = "LEFT") { model.press(Key.LEFT) }
+            PressButton("Derecha", Icons.AutoMirrored.Outlined.KeyboardArrowRight, arrow.align(Alignment.CenterEnd), Color.Transparent, repeat = true, key = "RIGHT") { model.press(Key.RIGHT) }
+            PressButton("OK", null, Modifier.size(88.dp).align(Alignment.Center), Turquoise, CircleShape, label = "OK", big = true, key = "OK") { model.press(Key.OK) }
         }
         if (Feature.VOICE in brand.features) TalkButton(ui.talking, ui.tvListening, model)
         NavKeys(model)
         VolumeKeys(ui, model)
-        KeyRow {
-            PressButton("Retroceder", Icons.Outlined.FastRewind, it, Color.White, border = Hairline) { model.press(Key.REWIND) }
-            PressButton("Reproducir o pausar", ImageVector.vectorResource(R.drawable.ic_play_pause), it, Turquoise) { model.press(Key.PLAY_PAUSE) }
-            PressButton("Adelantar", Icons.Outlined.FastForward, it, Color.White, border = Hairline) { model.press(Key.FORWARD) }
+        KeyRow("REWIND", "PLAY_PAUSE", "FORWARD") {
+            PressButton("Retroceder", Icons.Outlined.FastRewind, it, Color.White, border = Hairline, key = "REWIND") { model.press(Key.REWIND) }
+            PressButton("Reproducir o pausar", ImageVector.vectorResource(R.drawable.ic_play_pause), it, Turquoise, key = "PLAY_PAUSE") { model.press(Key.PLAY_PAUSE) }
+            PressButton("Adelantar", Icons.Outlined.FastForward, it, Color.White, border = Hairline, key = "FORWARD") { model.press(Key.FORWARD) }
         }
-        Label("Abrir en el televisor")
+        if (anyOf(*TvApp.entries.map { it.stream.name }.toTypedArray())) Label("Abrir en el televisor")
         TvApp.entries.chunked(2).forEach { pair ->
-            KeyRow { size -> pair.forEach { app -> PressButton("Abrir ${app.label}", null, size, Color.White, border = Hairline, label = app.label) { model.open(app) } } }
+            KeyRow(*pair.map { it.stream.name }.toTypedArray()) { size -> pair.forEach { app -> PressButton("Abrir ${app.label}", null, size, Color.White, border = Hairline, label = app.label, key = app.stream.name) { model.open(app) } } }
         }
-        Label("Canales de televisión")
-        KeyRow {
-            PressButton("Canal anterior", Icons.Outlined.KeyboardArrowDown, it, label = "Canal −") { model.press(Key.CHANNEL_DOWN) }
-            PressButton("Escribir el número del canal", Icons.Outlined.Dialpad, it, Color.White, border = Hairline, label = "123") { numbers = true }
-            PressButton("Canal siguiente", Icons.Outlined.KeyboardArrowUp, it, label = "Canal +") { model.press(Key.CHANNEL_UP) }
+        if (anyOf("CHANNEL_UP", "CHANNEL_DOWN", "1", "GUIDE", "INPUT")) Label("Canales de televisión")
+        KeyRow("CHANNEL_DOWN", "1", "CHANNEL_UP") {
+            PressButton("Canal anterior", Icons.Outlined.KeyboardArrowDown, it, label = "Canal −", key = "CHANNEL_DOWN") { model.press(Key.CHANNEL_DOWN) }
+            PressButton("Escribir el número del canal", Icons.Outlined.Dialpad, it, Color.White, border = Hairline, label = "123", key = "1") { numbers = true }
+            PressButton("Canal siguiente", Icons.Outlined.KeyboardArrowUp, it, label = "Canal +", key = "CHANNEL_UP") { model.press(Key.CHANNEL_UP) }
         }
-        KeyRow {
-            PressButton("Guía de canales", Icons.AutoMirrored.Outlined.ViewList, it, label = "Guía") { model.press(Key.GUIDE) }
-            PressButton("Cambiar la entrada, como HDMI o antena", Icons.AutoMirrored.Outlined.Input, it, label = "Entrada") { model.press(Key.INPUT) }
+        KeyRow("GUIDE", "INPUT") {
+            PressButton("Guía de canales", Icons.AutoMirrored.Outlined.ViewList, it, label = "Guía", key = "GUIDE") { model.press(Key.GUIDE) }
+            PressButton("Cambiar la entrada, como HDMI o antena", Icons.AutoMirrored.Outlined.Input, it, label = "Entrada", key = "INPUT") { model.press(Key.INPUT) }
         }
     }
     if (numbers) Numbers(model) { numbers = false }
@@ -165,10 +174,10 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     title = { Text("Número del canal") },
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            (1..9).chunked(3).forEach { row -> KeyRow { size -> row.forEach { n -> PressButton("$n", null, size, label = "$n", big = true) { model.digit(n) } } } }
+            (1..9).chunked(3).forEach { row -> KeyRow { size -> row.forEach { n -> PressButton("$n", null, size, label = "$n", big = true, key = "$n") { model.digit(n) } } } }
             KeyRow {
                 Spacer(it)
-                PressButton("0", null, it, label = "0", big = true) { model.digit(0) }
+                PressButton("0", null, it, label = "0", big = true, key = "0") { model.digit(0) }
                 PressButton("OK", null, it, Turquoise, label = "OK", big = true) { model.press(Key.OK) }
             }
         }
@@ -223,29 +232,34 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     }
 }
 
-@Composable private fun KeyRow(keys: @Composable (Modifier) -> Unit) =
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { keys(Modifier.weight(1f).height(56.dp)) }
+/** Una fila que desaparece si el control no tiene ninguno de sus botones. */
+@Composable private fun KeyRow(vararg names: String, keys: @Composable (Modifier) -> Unit) =
+    if (names.isNotEmpty() && !anyOf(*names)) Unit else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { keys(Modifier.weight(1f).height(56.dp)) }
 
-@Composable fun NavKeys(model: AppModel) = KeyRow {
-    PressButton("Atrás", Icons.AutoMirrored.Outlined.Undo, it, label = "Atrás") { model.press(Key.BACK) }
-    PressButton("Inicio", Icons.Outlined.Home, it, label = "Inicio") { model.press(Key.HOME) }
-    PressButton("Menú", Icons.Outlined.Menu, it, label = "Menú") { model.press(Key.MENU) }
+@Composable private fun anyOf(vararg names: String) = LocalButtons.current.let { all -> all == null || names.any { it in all } }
+
+@Composable fun NavKeys(model: AppModel) = KeyRow("BACK", "HOME", "MENU") {
+    PressButton("Atrás", Icons.AutoMirrored.Outlined.Undo, it, label = "Atrás", key = "BACK") { model.press(Key.BACK) }
+    PressButton("Inicio", Icons.Outlined.Home, it, label = "Inicio", key = "HOME") { model.press(Key.HOME) }
+    PressButton("Menú", Icons.Outlined.Menu, it, label = "Menú", key = "MENU") { model.press(Key.MENU) }
 }
 
-@Composable fun VolumeKeys(ui: UiState, model: AppModel) = KeyRow {
-    PressButton("Bajar volumen", Icons.AutoMirrored.Outlined.VolumeDown, it, Color.White, border = Hairline, repeat = true) { model.press(Key.VOLUME_DOWN) }
+@Composable fun VolumeKeys(ui: UiState, model: AppModel) = KeyRow("VOLUME_UP", "VOLUME_DOWN", "MUTE") {
+    PressButton("Bajar volumen", Icons.AutoMirrored.Outlined.VolumeDown, it, Color.White, border = Hairline, repeat = true, key = "VOLUME_DOWN") { model.press(Key.VOLUME_DOWN) }
     PressButton(
         if (ui.muted) "Activar sonido" else "Silenciar", null, it, if (ui.muted) Turquoise else Foam, border = Hairline,
-        label = if (ui.muted) "Silencio" else ui.volume?.let { v -> "Vol $v" } ?: "Vol", detail = if (ui.muted) "Toca para oír" else "Toca para silenciar",
+        label = if (ui.muted) "Silencio" else ui.volume?.let { v -> "Vol $v" } ?: "Vol", detail = if (ui.muted) "Toca para oír" else "Toca para silenciar", key = "MUTE",
     ) { model.press(Key.MUTE) }
-    PressButton("Subir volumen", Icons.AutoMirrored.Outlined.VolumeUp, it, Color.White, border = Hairline, repeat = true) { model.press(Key.VOLUME_UP) }
+    PressButton("Subir volumen", Icons.AutoMirrored.Outlined.VolumeUp, it, Color.White, border = Hairline, repeat = true, key = "VOLUME_UP") { model.press(Key.VOLUME_UP) }
 }
 
 /** Botón que actúa al soltarlo (así, arrastrar la página no lo pulsa), vibra y, con [repeat], se repite mientras se mantiene. */
 @Composable fun PressButton(
     description: String, icon: ImageVector?, modifier: Modifier = Modifier, color: Color = Mist, shape: Shape = RoundedCornerShape(16.dp),
-    border: BorderStroke? = null, label: String? = null, detail: String? = null, big: Boolean = false, repeat: Boolean = false, onPress: () -> Unit,
+    border: BorderStroke? = null, label: String? = null, detail: String? = null, big: Boolean = false, repeat: Boolean = false, key: String? = null, onPress: () -> Unit,
 ) {
+    // El hueco se conserva para que los demás botones no cambien de lugar.
+    if (key != null && LocalButtons.current?.contains(key) == false) return Spacer(modifier)
     val haptic = LocalHapticFeedback.current
     val action by rememberUpdatedState(onPress)
     var pressed by remember { mutableStateOf(false) }

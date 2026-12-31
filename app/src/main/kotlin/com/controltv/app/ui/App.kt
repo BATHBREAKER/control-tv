@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiFind
@@ -63,6 +64,8 @@ import kotlinx.coroutines.delay
                 Screen.Tvs -> TvList(ui, model)
                 is Screen.Pair -> PairScreen(screen, model)
                 is Screen.Control -> ControlScreen(ui, screen, model)
+                is Screen.IrBrands -> IrBrandsScreen(screen, model)
+                is Screen.IrTest -> IrTestScreen(screen, model)
             }
         }
     }
@@ -136,6 +139,7 @@ import kotlinx.coroutines.delay
             items(fresh, key = { "f" + it.id }) { tv ->
                 TvRow(tv.name, tv.place, false, { model.choose(tv) }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.padding(end = 10.dp), tint = Deep) }
             }
+            if (ui.infrared) item { SoftButton("Agregar por infrarrojo, sin Wi-Fi", Icons.Outlined.SettingsRemote, outlined = true) { model.ir.chooseBrand() } }
             item { SoftButton("Cómo funciona", Icons.AutoMirrored.Outlined.HelpOutline) { manual = true } }
             item { TextButton({ about = true }) { Text("Privacidad y licencias", color = Deep) } }
         }
@@ -167,7 +171,7 @@ import kotlinx.coroutines.delay
         AlertDialog(
             onDismissRequest = { forgetting = null },
             title = { Text("¿Olvidar ${tv.name}?") },
-            text = { Text(if (tv.brand == Brand.VIDAA) "Para volver a usarlo, elígelo otra vez en la lista." else if (tv.brand == Brand.ANDROID) "Para volver a usarlo tendrás que vincularlo con un código nuevo." else "Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.") },
+            text = { Text(if (tv.brand == Brand.INFRARED) "Para volver a usarlo tendrás que buscar otra vez sus señales." else if (tv.brand == Brand.VIDAA) "Para volver a usarlo, elígelo otra vez en la lista." else if (tv.brand == Brand.ANDROID) "Para volver a usarlo tendrás que vincularlo con un código nuevo." else "Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.") },
             confirmButton = { TextButton({ model.forget(tv); forgetting = null }) { Text("Olvidar") } },
             dismissButton = { TextButton({ forgetting = null }) { Text("Cancelar") } },
         )
@@ -175,7 +179,7 @@ import kotlinx.coroutines.delay
 }
 
 private val TvInfo.place get() = if (brand == Brand.ANDROID) host else "${brand.label} · $host"
-private val Tv.place get() = info.place
+private val Tv.place get() = if (brand == Brand.INFRARED) listOf(brand.label, pin).filter { it.isNotEmpty() }.joinToString(" · ") else info.place
 
 @Composable private fun Section(text: String) = Text(text, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleSmall, color = Deep)
 
