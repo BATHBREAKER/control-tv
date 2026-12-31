@@ -29,7 +29,8 @@ import com.controltv.core.IrHunt
         when (screen.step) {
             HuntStep.READY -> {
                 Text("El celular envía señales y el televisor avisa por Wi-Fi cuál entendió. No tienes que mirar ni tocar nada.", style = MaterialTheme.typography.titleMedium)
-                Note("Pon el celular apuntando al televisor, a **uno o dos metros**, y déjalo quieto. Puede subir o bajar el volumen, o moverse algo en la pantalla: es normal. Toma hasta **10 minutos**.")
+                Note("Pon el celular apuntando al televisor, a **uno o dos metros**, y déjalo quieto. Puede subir o bajar el volumen, o moverse algo en la pantalla: es normal. Encontrarlo toma hasta **10 minutos** y aprender todos los botones, unos **4 más**.")
+                Note("Al aprender los botones, la tele puede abrir menús o apagarse y volver a encenderse: déjala, la app sigue sola. Hay un riesgo pequeño de que una señal sea una **tecla de fábrica**, que podría cambiar ajustes; si la app detecta una, se detiene.")
                 if (screen.resume > 0) MainButton("Seguir donde iba", Icons.Outlined.History) { hunt.search(from = screen.resume) }
                 if (screen.resume > 0) SoftButton("Empezar de nuevo", Icons.Outlined.Search) { hunt.search() } else MainButton("Empezar", Icons.Outlined.Search) { hunt.search() }
                 if (screen.resumeLong > 0) SoftButton("Seguir la búsqueda larga", Icons.Outlined.History, outlined = true) { hunt.search(long = true, from = screen.resumeLong) }

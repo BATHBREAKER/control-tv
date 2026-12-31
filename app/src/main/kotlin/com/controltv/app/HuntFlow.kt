@@ -36,6 +36,8 @@ class HuntFlow(
     private var found: MutableMap<String, IrSignal> = LinkedHashMap()
     /** Órdenes que ya se enviaron al buscar botones. */
     private var tried: MutableSet<String> = HashSet()
+    /** El botón que se está buscando otra vez, como estaba. */
+    private var old: Map<String, IrSignal> = emptyMap()
     /** Una señal del control: las demás se arman cambiándole la orden. */
     private var like: IrSignal? = null
 
@@ -49,16 +51,22 @@ class HuntFlow(
     fun open(tv: Tv) {
         stop()
         like = null
+        old = emptyMap()
         found = LinkedHashMap()
         tried = HashSet()
         state.update { it.copy(searching = false, screen = Screen.IrHunt(tv, resume = progress.getInt(mark(tv, false), 0), resumeLong = progress.getInt(mark(tv, true), 0))) }
     }
 
     /** Completa un control ya guardado; [ear] es el mismo televisor, conectado por Wi-Fi. */
-    fun extend(remote: Tv, ear: Tv) {
+    fun extend(remote: Tv, ear: Tv) = extend(remote, ear, null)
+
+    /** Lo mismo, y además vuelve a buscar [wrong], un botón que quedó mal. Si no aparece, se queda como estaba. */
+    fun extend(remote: Tv, ear: Tv, wrong: String?) {
         stop()
         found = LinkedHashMap(IrRemote.load(remote.credentials?.secret.orEmpty()).buttons)
         like = found.values.filter { it.device != null }.groupBy { it.device }.maxByOrNull { it.value.size }?.value?.first() ?: return
+        old = found.filterKeys { it == wrong }
+        found -= old.keys
         tried = HashSet()
         state.update { it.copy(searching = false, screen = Screen.IrHunt(ear, HuntStep.FOUND, code = like!!.text, buttons = found.keys.toSet(), replacing = remote)) }
     }
@@ -83,8 +91,8 @@ class HuntFlow(
         tried = HashSet()
         saved.putInt(mark(tv, long), 0).apply()
         change { it.copy(step = HuntStep.LEARNING, code = got.signal.text) }
-        hunt.known(got, found, tried)
-        show()
+        hunt.known(got, found, tried, ::count)
+        rest(hunt)
     }
 
     /** Busca a ciegas los botones que faltan. */
@@ -92,14 +100,21 @@ class HuntFlow(
 
     private fun finish() = run { _, hunt, _ ->
         change { it.copy(step = HuntStep.LEARNING) }
+        rest(hunt)
+    }
+
+    /** Los que no se conocen de antemano, hasta tener los principales. */
+    private fun rest(hunt: IrHunt) {
         try {
             // Si se probaron todas y faltan, la próxima vez se repiten: alguna pudo no llegar.
-            if (hunt.complete(like ?: return@run, found, tried) { cuts = 0; change { s -> s.copy(buttons = found.keys.toSet(), index = tried.size) } }) tried = HashSet()
+            if (hunt.complete(like ?: return, found, tried) { count() }) tried = HashSet()
         } catch (_: IrHunt.ServiceKey) {
             change { it.copy(error = "Paré porque llegó una tecla de servicio del fabricante. Mira si cambió algo en la tele. Puedes guardar así o seguir con las que faltan: esa no se repite.") }
         }
         show()
     }
+
+    private fun count() { cuts = 0; change { it.copy(buttons = found.keys.toSet(), index = tried.size) } }
 
     private fun show() = change { it.copy(step = HuntStep.FOUND, buttons = found.keys.toSet(), left = tried.size) }
 
@@ -149,7 +164,7 @@ class HuntFlow(
     fun save() {
         val now = screen ?: return
         if (found.isEmpty()) return
-        val keys = Credentials(IrRemote(found).save(), null, false)
+        val keys = Credentials(IrRemote(old + found).save(), null, false)
         stop()
         now.replacing?.let { return onSaved(it.copy(credentials = keys)) }
         onSaved(Tv("ir-" + System.currentTimeMillis(), (now.tv.name + " infrarrojo").take(60), "", "", brand = Brand.INFRARED, credentials = keys))

@@ -2,30 +2,17 @@ package com.controltv.core
 
 import java.io.Closeable
 import java.io.IOException
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
-import kotlin.math.abs
 
 /** Una tecla que el televisor dice haber recibido. [button] null: la reconoció, pero no es una de las que usa la app. */
 data class Heard(val button: String?, val code: Int, val label: String?)
-
-/** Una tecla que el televisor atendió por dentro, y cuándo ([at], en el reloj [uptime] del celular). */
-data class Past(val button: String, val at: Long)
-
-fun uptime(): Long = System.nanoTime() / 1_000_000
 
 /** Escucha qué teclas recibe un Android TV mientras le llegan señales. */
 interface IrEar : Closeable {
     /** La siguiente tecla, o null si no llega ninguna a tiempo. Lanza si se perdió la conexión. */
     fun next(timeoutMs: Long): Heard?
-    /** true una sola vez si hay algo nuevo en [past]. El aviso puede llegar cuando ya salieron varias señales más. */
-    fun changed(): Boolean = false
-    /** Las teclas de volumen y silencio que atendió, de la más antigua a la más reciente. */
-    fun past(): List<Past> = emptyList()
 }
 
 /** Lee por ADB lo que reciben los controles del televisor. No cambia nada en él. Se queda con [adb]: lo cierra al cerrarse. */
@@ -33,9 +20,6 @@ class AdbEar(private val adb: Adb) : IrEar {
     private val labels: Map<Int, String>
     private val events: Adb.Stream
     private val heard = LinkedBlockingQueue<Heard>()
-    private val moved = AtomicBoolean()
-    /** Lo que hay que restar a la hora del televisor para tener la del celular. */
-    private val ahead: Long
 
     init {
         try {
@@ -47,45 +31,30 @@ class AdbEar(private val adb: Adb) : IrEar {
             val extra = name?.let { extras(adb.shell("cat /vendor/etc/$it.xml 2>/dev/null")) }.orEmpty()
             labels = layout + extra
             events = adb.open("shell:getevent")
-            // De varias consultas, la más rápida es la que menos se equivoca.
-            ahead = List(4) {
-                val asked = uptime()
-                val hour = time(adb.shell("date '+%m-%d %H:%M:%S:%N'"))
-                val took = uptime() - asked
-                took to (hour ?: 0) - asked - took / 2
-            }.minBy { it.first }.second
-            follow(adb.open("shell:$VOLUME_WATCH")) { if (volume(it) != null) moved.set(true) }
         } catch (e: Exception) {
             adb.close()
             throw e
         }
-        follow(events, { close() }) { line -> key(line)?.let { heard += Heard(buttonFor(it), it, labels[it]) } }
-    }
-
-    /** Entrega cada línea que va saliendo por [stream]. */
-    private fun follow(stream: Adb.Stream, ended: () -> Unit = {}, read: (String) -> Unit) = thread(name = "tv-oido", isDaemon = true) {
-        var rest = ""
-        try {
-            while (true) {
-                val block = stream.read(Long.MAX_VALUE) ?: break
-                val lines = (rest + block.toString(Charsets.UTF_8)).split('\n')
-                rest = lines.last()
-                lines.dropLast(1).forEach(read)
+        thread(name = "tv-oido", isDaemon = true) {
+            var rest = ""
+            try {
+                while (true) {
+                    val block = events.read(Long.MAX_VALUE) ?: break
+                    val lines = (rest + block.toString(Charsets.UTF_8)).split('\n')
+                    rest = lines.last()
+                    lines.dropLast(1).mapNotNull(::key).forEach { heard += Heard(buttonFor(it), it, labels[it]) }
+                }
+            } catch (_: Exception) {
+                // Se cortó: lo avisa next().
             }
-        } catch (_: Exception) {
-            // Se cortó: lo avisa next().
+            close()
         }
-        ended()
     }
 
     private fun buttonFor(code: Int) = buttons[labels[code]] ?: usual[code]
 
     override fun next(timeoutMs: Long): Heard? = heard.poll(timeoutMs, TimeUnit.MILLISECONDS)
         ?: if (adb.isOpen && !events.ended) null else throw IOException("se perdió la conexión con el televisor")
-
-    override fun changed() = moved.getAndSet(false)
-
-    override fun past(): List<Past> = adb.shell(VOLUME_PAST).lines().mapNotNull { line -> Past(volume(line) ?: return@mapNotNull null, (time(line) ?: return@mapNotNull null) - ahead) }
 
     override fun close() = adb.close()
 
@@ -95,28 +64,6 @@ class AdbEar(private val adb: Adb) : IrEar {
             val parts = line.trim().substringAfter(": ", "").trim().split(Regex(" +"))
             if (parts.size != 3 || parts[0] != "0001") return null
             return parts[1].toIntOrNull(16)?.takeIf { parts[2].trimStart('0').isNotEmpty() }
-        }
-
-        /**
-         * Hay televisores (los KTC) que atienden el volumen y el silencio por dentro, sin anunciar la tecla. Pero Android lleva un historial de
-         * quién mueve el volumen: se mira varias veces por segundo y se avisa cuando aparece algo nuevo.
-         */
-        const val VOLUME_PAST = "dumpsys audio 2>/dev/null | grep -E 'dir:ADJUST_(RAISE|LOWER|TOGGLE_MUTE)'"
-        const val VOLUME_WATCH = "last() { $VOLUME_PAST | tail -n 1; }; " +
-            "p=\$(last); while :; do n=\$(last); [ \"\$n\" != \"\$p\" ] && echo \"\$n\"; p=\$n; sleep 0.2; done"
-
-        /** «12-31 00:47:36:810 …», en milisegundos. No dice el año; 2000 es bisiesto y acepta cualquier fecha. */
-        fun time(line: String): Long? = Regex("(\\d\\d)-(\\d\\d) (\\d\\d):(\\d\\d):(\\d\\d)[:.](\\d{3})").find(line)?.let { found ->
-            val n = found.groupValues.drop(1).map(String::toInt)
-            LocalDateTime.of(2000, n[0], n[1], n[2], n[3], n[4]).toEpochSecond(ZoneOffset.UTC) * 1000 + n[5]
-        }
-
-        /** La tecla que movió el volumen. */
-        fun volume(line: String): String? = when (Regex("dir:ADJUST_(\\w+)").find(line)?.groupValues?.get(1)) {
-            "RAISE" -> "VOLUME_UP"
-            "LOWER" -> "VOLUME_DOWN"
-            "TOGGLE_MUTE" -> "MUTE"
-            else -> null
         }
 
         /** «key 115 VOLUME_UP», una por línea. */
@@ -148,24 +95,13 @@ class AdbEar(private val adb: Adb) : IrEar {
 }
 
 /**
- * Busca el código de un televisor sin que nadie mire la pantalla: envía señales y él mismo dice cuál entendió. [send] vuelve cuando la señal
+ * Busca el código de un televisor sin que nadie mire la pantalla: envía señales y él mismo dice cuál entendió. [emit] vuelve cuando la señal
  * terminó de salir. [active] false detiene la búsqueda.
  */
-class IrHunt(private val book: IrBook, private val ear: IrEar, private val send: (IrSignal) -> Unit, private val pause: (Long) -> Unit = Thread::sleep, private val clock: () -> Long = ::uptime, private val active: () -> Boolean = { true }) {
+class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit: (IrSignal) -> Unit, private val pause: (Long) -> Unit = Thread::sleep, private val active: () -> Boolean = { true }) {
     class Hit(val signal: IrSignal, val heard: Heard)
     /** Llegó una tecla de servicio del fabricante: no se sigue probando a ciegas. */
     class ServiceKey : Exception("tecla de servicio")
-
-    /** Las últimas señales y cuándo salió cada una. */
-    private val sent = ArrayDeque<Pair<IrSignal, Long>>()
-    /** Hasta dónde se revisó el historial del televisor. */
-    private var reviewed = clock()
-
-    private fun emit(signal: IrSignal) {
-        sent.addLast(signal to clock())
-        if (sent.size > SENT) sent.removeFirst()
-        send(signal)
-    }
 
     /** Las de los controles conocidos primero, después todas las direcciones NEC de 8 bits y al final, si se pide, las de 16. */
     val short: List<IrSignal> by lazy { (SEEN.mapNotNull(IrSignal::parse) + known() + grid(0..0xFF) { a, c -> IrSignal.of("NEC", a, c) }).distinct() }
@@ -200,7 +136,6 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
             if (recent.size > RECENT) recent.removeLast()
             // Las últimas pueden contestar cuando ya no quedan más por enviar.
             if (ear.next(if (i == total - 1) ANSWER_MS else 0) != null) confirm(recent)?.let { return it }
-            if (ear.changed() || i == total - 1) review(emptySet()).entries.firstOrNull()?.let { (button, one) -> return Hit(one, Heard(button, 0, null)) }
         }
         return null
     }
@@ -211,10 +146,23 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
         for (signal in recent) {
             if (!active()) return null
             emit(signal)
-            ear.next(ANSWER_MS)?.let { quiet(); return Hit(signal, it) }
+            answer()?.let { quiet(); return Hit(signal, it) }
         }
         return null   // alguien apretó otro control
     }
+
+    /**
+     * Lo que contesta el televisor a una señal. Algunos (los KTC, con el volumen) avisan dos veces, primero con un número propio de la marca y
+     * enseguida con la tecla de verdad: vale la que se reconoce.
+     */
+    private fun answer(): Heard? {
+        val first = ear.next(ANSWER_MS) ?: return null
+        val all = mutableListOf(first)
+        while (all.none { it.button != null || it.service } && all.size < BURST) all += ear.next(BURST_MS) ?: break
+        return all.firstOrNull { it.service } ?: all.firstOrNull { it.button != null } ?: first
+    }
+
+    private val Heard.service get() = code in SERVICE || label.orEmpty().startsWith("FACTORY")
 
     /** Espera a que el televisor deje de avisar de lo anterior. */
     private fun quiet() { while (ear.next(QUIET_MS) != null) { if (!active()) return } }
@@ -230,34 +178,9 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
      */
     fun complete(like: IrSignal, found: MutableMap<String, IrSignal>, tried: MutableSet<String>, step: () -> Unit = {}): Boolean {
         val common = book.candidates(null).flatMap { it.remote.buttons.values }.filter { it.text.startsWith("NEC") }.groupingBy { command(it) }.eachCount()
-        return listen((0..0xFF).sortedByDescending { common[it] ?: 0 }.mapNotNull { with(like, it) }, found, tried, step)
-    }
-
-    /**
-     * Las teclas que el televisor atendió sin anunciarlas: por la hora de cada una se sabe qué señal fue, por tarde que llegue el aviso. Se repite
-     * para confirmarla. No mira las de [known].
-     */
-    private fun review(known: Set<String>): Map<String, IrSignal> {
-        val news = ear.past().filter { it.at > reviewed }
-        val got = LinkedHashMap<String, IrSignal>()
-        for (one in news) {
-            if (one.button in known || one.button in got) continue
-            val near = sent.sortedBy { (_, at) -> abs(at + FRAME_MS - one.at) }.map { it.first }.distinct().take(NEAR)
-            near.firstOrNull { active() && repeats(it, one.button) }?.let { got[one.button] = it }
-        }
-        reviewed = (ear.past().maxOfOrNull { it.at } ?: 0).coerceAtLeast(reviewed)
-        ear.changed()   // los avisos de estas repeticiones ya se miraron
-        return got
-    }
-
-    private fun repeats(signal: IrSignal, button: String): Boolean {
-        val last = ear.past().maxOfOrNull { it.at } ?: 0
-        emit(signal)
-        repeat(8) {
-            pause(QUIET_MS)
-            if (ear.past().any { it.at > last && it.button == button }) return true
-        }
-        return false
+        // Primero, lo que en otros controles del mismo aparato hace un botón que falta.
+        val likely = (ENOUGH - found.keys).flatMap { name -> book.candidates(null).mapNotNull { it.remote.buttons[name] }.filter { it.device == like.device } }
+        return listen((likely + (0..0xFF).sortedByDescending { common[it] ?: 0 }.mapNotNull { with(like, it) }).distinct(), found, tried, step)
     }
 
     fun start(hit: Hit): MutableMap<String, IrSignal> = LinkedHashMap<String, IrSignal>().also { map -> hit.heard.button?.let { map[it] = hit.signal } }
@@ -271,18 +194,15 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
             step()
             emit(signal)
             tried += signal.text   // antes de escuchar: si corta la conexión, no se repite
-            val heard = ear.next(ANSWER_MS)
+            val heard = answer()
             if (heard != null) learn(signal, before, heard, found)
-            if (ear.changed()) review(found.keys).forEach(found::putIfAbsent)
             before = signal
         }
-        // El último aviso pudo quedarse en camino.
-        review(found.keys).forEach(found::putIfAbsent)
         return true
     }
 
     private fun learn(signal: IrSignal, before: IrSignal?, heard: Heard, found: MutableMap<String, IrSignal>) {
-        if (heard.code in SERVICE || heard.label.orEmpty().startsWith("FACTORY")) throw ServiceKey()
+        if (heard.service) throw ServiceKey()
         val button = heard.button ?: return quiet()
         if (button == "POWER") {
             // Al apagarse la tele puede cortar el Wi-Fi: se anota ya y se vuelve a encender aunque no conteste.
@@ -296,14 +216,14 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
         for (one in listOfNotNull(signal, before)) {
             quiet()
             emit(one)
-            if (ear.next(ANSWER_MS)?.code == heard.code) { found.putIfAbsent(button, one); break }
+            if (answer()?.code == heard.code) { found.putIfAbsent(button, one); break }
         }
         quiet()
     }
 
     companion object {
-        /** Las que ya contestó un televisor real y no están en el banco. La primera: Blaupunkt 32TBKGHD, hecho por KTC. */
-        private val SEEN = listOf("NECext 404 ea15")
+        /** Las que ya contestó un televisor real, para probarlas primero: Blaupunkt 32TBKGHD, hecho por KTC (flecha arriba). */
+        private val SEEN = listOf("NECext 4040 ea15")
         /** Teclas que no apagan, no borran ni cambian ajustes. */
         private val SAFE = listOf("VOLUME_UP", "VOLUME_DOWN", "MUTE", "UP", "DOWN", "LEFT", "RIGHT")
         /** Con estos ocho números, en esas mismas teclas, se acierta en 434 de 450 controles NEC conocidos. */
@@ -314,13 +234,11 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val send:
         /** KEY_MACRO1 en adelante: los KTC las usan para las pruebas de fábrica. */
         private val SERVICE = 0x290..0x2af
         private const val RECENT = 12
-        private const val SENT = 60
-        /** Entre que empieza a salir una señal y el televisor la cumple. */
-        private const val FRAME_MS = 120L
-        private const val NEAR = 4
         private const val ANSWER_MS = 600L
         private const val POWER_MS = 2500L
         private const val QUIET_MS = 250L
+        private const val BURST_MS = 120L
+        private const val BURST = 4
 
         private fun command(signal: IrSignal) = (signal.text.substringAfterLast(' ').toLong(16) and 0xFF).toInt()
 

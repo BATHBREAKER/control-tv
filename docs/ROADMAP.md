@@ -104,17 +104,16 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [ ] Probarlo en el Blaupunkt 32TBKGHD y anotar si hay que aceptar algo en la tele
 - [ ] Ver si enciende el televisor apagado
 - [x] Búsqueda infrarroja automática (1.8.0): el celular envía y el televisor confirma por Wi-Fi, con el mismo permiso del mouse. Prueba 4.182 señales en unos 10 minutos, incluidas las 256 direcciones NEC de 8 bits; la búsqueda larga cubre las de 16 bits en unas horas (televisor simulado)
-- [x] Correrla en el Blaupunkt 32TBKGHD: apareció `NECext 404 ea15` (dirección 0404), que no está en el banco. Obedece flechas, Inicio y números por infrarrojo
+- [x] Correrla en el Blaupunkt 32TBKGHD: apareció `NECext 4040 ea15`. Otras marcas usan esa dirección, pero con otras órdenes
 - [x] 1.8.1: completar un control a medias aunque la tele se apague en la búsqueda, y compartirlo como archivo `.ir`
-- [x] 1.8.2: oír también el volumen y el silencio en los televisores que no anuncian esas teclas (KTC), y tomar el engranaje de Google TV como «menú»
-- [x] 1.8.3: saber qué señal movió el volumen por la hora que anota el televisor, aunque avise tarde
-- [ ] Completar sus botones y agregar el control al banco como KTC y Blaupunkt
+- [x] 1.8.2: tomar el engranaje de Google TV como «menú»
+- [x] 1.8.4: la causa real de que faltaran el volumen y el silencio: los KTC avisan dos veces, primero con un número propio, y se descartaba el segundo. La búsqueda aprende todos los botones de una vez, y se puede volver a buscar uno solo con la tele
+- [x] Completar sus 28 botones y agregar el control al banco como KTC y Blaupunkt (`tools/agregar_control.py`). Proceso y lecciones en `docs/BUSCAR-CODIGO-IR.md`
+- [ ] Repetir la búsqueda desde cero con la 1.8.4 en un televisor real
 - [x] ADB: un comando que contestaba y cerraba al instante se tomaba como fallo
 
 ### Siguiente, en este orden
-1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Su control original está dañado: no sirve para copiarlo. El televisor (modelo 32TBKGHD, placa KTC, procesador RTD2841A) recibe por `IR_KTCIR`; su tabla de señales está en el núcleo y no se puede leer sin ser administrador, pero sí se ve en vivo cada tecla que reconoce. Con eso trabaja la búsqueda automática.
-2. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
-3. **Compartir un control encontrado.** Hecho en la 1.8.1.
-4. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
-5. **Números y apps** en «Arreglar un botón».
-6. **Antes de Google Play:** revisar el origen de los códigos infrarrojos (`docs/LICENCIAS.md`) y actualizar ficha y capturas.
+1. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
+2. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
+3. **Números y apps** en «Arreglar un botón».
+4. **Antes de Google Play:** revisar el origen de los códigos infrarrojos (`docs/LICENCIAS.md`) y actualizar ficha y capturas.

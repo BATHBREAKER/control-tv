@@ -69,7 +69,7 @@ import kotlinx.coroutines.delay
                 is Screen.IrTest -> IrTestScreen(screen, ui.saved, model)
                 is Screen.Bluetooth -> BtScreen(screen, model)
                 is Screen.IrHunt -> HuntScreen(screen, model)
-                is Screen.IrFix -> IrFixScreen(screen, model)
+                is Screen.IrFix -> IrFixScreen(ui, screen, model)
             }
         }
     }

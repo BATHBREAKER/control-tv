@@ -72,6 +72,9 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 val LocalButtons = compositionLocalOf<Set<String>?> { null }
 private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
 
+/** El Android TV que puede decir por Wi-Fi qué señales entiende: el mismo del control [remote] o, si no se sabe cuál es, el primero. */
+fun UiState.earFor(remote: Tv): Tv? = saved.filter { it.brand == Brand.ANDROID }.let { all -> all.find { remote.name.startsWith(it.name) } ?: all.firstOrNull() }
+
 @Composable fun ControlScreen(ui: UiState, screen: Screen.Control, model: AppModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.REMOTE) }
     var setup by rememberSaveable { mutableStateOf(false) }
@@ -82,8 +85,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
     val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else if (screen.tv.brand == Brand.BLUETOOTH) HidTv.available else null }
     val tabs = Tab.entries.filter { !infrared || (it != Tab.TYPE && (it != Tab.TOUCH || arrows.all { a -> a.name in buttons.orEmpty() })) }
     // El mismo televisor por Wi-Fi puede decir qué señal es cada botón que falta.
-    val ear = ui.saved.filter { it.brand == Brand.ANDROID }.let { all -> all.find { screen.tv.name.startsWith(it.name) } ?: all.firstOrNull() }
-        ?.takeIf { infrared && !buttons.orEmpty().containsAll(IrHunt.ENOUGH) }
+    val ear = ui.earFor(screen.tv)?.takeIf { infrared && !buttons.orEmpty().containsAll(IrHunt.ENOUGH) }
     if (tab !in tabs) tab = Tab.REMOTE
     BackHandler { if (tab != Tab.REMOTE) tab = Tab.REMOTE else model.showTvs() }
     Column(Modifier.fillMaxSize()) {

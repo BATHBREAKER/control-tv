@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.controltv.app.AppModel
 import com.controltv.app.Screen
+import com.controltv.app.UiState
+import com.controltv.core.IrHunt
 import com.controltv.core.IrRemote
 import com.controltv.core.Key
 
@@ -29,7 +31,7 @@ private val fixable = listOf(
 /** Lo que solo se nota con algo abierto en la pantalla del televisor. */
 private val needsMenu = setOf("OK", "BACK", "UP", "DOWN", "LEFT", "RIGHT")
 
-@Composable fun IrFixScreen(screen: Screen.IrFix, model: AppModel) {
+@Composable fun IrFixScreen(ui: UiState, screen: Screen.IrFix, model: AppModel) {
     val back = { if (screen.button == null) model.open(screen.tv) else model.irFix.chooseAnother() }
     BackHandler(onBack = back)
     val label = fixable.firstOrNull { it.first == screen.button }?.second
@@ -37,6 +39,11 @@ private val needsMenu = setOf("OK", "BACK", "UP", "DOWN", "LEFT", "RIGHT")
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Header(label ?: "¿Qué botón no funciona?", screen.tv.name, back)
             val total = screen.total
+            // El televisor, por Wi-Fi, puede decir cuál es sin ir una por una.
+            ui.earFor(screen.tv)?.takeIf { screen.button in IrHunt.ENOUGH }?.let { ear ->
+                SoftButton("Buscarlo solo con ${ear.name}", Icons.Outlined.AutoMode) { model.hunt.extend(screen.tv, ear, screen.button) }
+                Text("La tele avisa por Wi-Fi cuál es. O prueba tú, una por una:", style = MaterialTheme.typography.bodyMedium)
+            }
             when {
                 screen.button == null -> fixable.forEach { (button, name) ->
                     Surface({ model.irFix.choose(button) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = androidx.compose.ui.graphics.Color.White, border = Hairline) {

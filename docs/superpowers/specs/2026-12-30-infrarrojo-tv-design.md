@@ -96,6 +96,8 @@ No se encontró ningún proyecto ni código infrarrojo publicado con ese nombre.
 
 ## Blaupunkt hecho por KTC (2026-12-30)
 
+Resuelto el 2026-12-31: ver `docs/BUSCAR-CODIGO-IR.md`. Lo que sigue es lo que se sabía antes.
+
 Visto en un Blaupunkt con Google TV (Android 11, placa Realtek), leyendo por adb sin cambiar nada:
 
 - Su receptor se llama `IR_KTCIR`. La tabla de códigos del televisor no se puede leer sin permisos de fábrica.

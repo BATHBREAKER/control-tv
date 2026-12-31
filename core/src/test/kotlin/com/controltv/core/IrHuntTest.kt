@@ -4,10 +4,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.io.IOException
-import java.net.InetAddress
-import java.net.ServerSocket
-import kotlin.concurrent.thread
-import kotlin.io.path.createTempDirectory
 
 class IrHuntTest {
     private val book = File("../app/src/main/assets/ir-codes.bin").inputStream().use(IrBook::read)
@@ -25,7 +21,6 @@ class IrHuntTest {
         }
         override fun close() {}
     }
-    private fun stamp() = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm:ss:SSS"))
     private fun heard(name: String, code: Int = 1) = Heard(name, code, null)
     private fun tv(late: Int, vararg keys: Pair<String, Heard>) = Tv(mapOf(*keys), late)
 
@@ -49,8 +44,8 @@ class IrHuntTest {
     }
 
     @Test fun theBlaupunktMadeByKtcComesFirst() {
-        val tv = tv(0, "NECext 404 ea15" to heard("VOLUME_UP"))
-        assertEquals("NECext 404 ea15", IrHunt(book, tv, tv::emit).find()!!.signal.text)
+        val tv = tv(0, "NECext 4040 ea15" to heard("UP"))
+        assertEquals("NECext 4040 ea15", IrHunt(book, tv, tv::emit).find()!!.signal.text)
         assertTrue(tv.sent.size < 5)
     }
 
@@ -65,7 +60,7 @@ class IrHuntTest {
         val tv = tv(0)
         var on = true
         val steps = mutableListOf<Int>()
-        assertNull(IrHunt(book, tv, tv::emit, {}, active = { on }).find(from = 10) { steps += it; if (steps.size == 3) on = false })
+        assertNull(IrHunt(book, tv, tv::emit, {}, { on }).find(from = 10) { steps += it; if (steps.size == 3) on = false })
         assertEquals(listOf(10, 11, 12), steps)
     }
 
@@ -133,70 +128,50 @@ class IrHuntTest {
         assertEquals(2, tv.sent.toSet().size)
     }
 
-    /** Líneas de un Blaupunkt 32TBKGHD: no anuncia estas teclas, pero sí las cumple. */
-    @Test fun hearsTheVolumeKeysThatTheTvKeepsToItself() {
-        fun line(dir: String) = "12-31 00:24:56:571 adjustSuggestedStreamVolume(sugg:USE_DEFAULT_STREAM_TYPE dir:$dir flags:0x1005) from android/WindowManager uid:1000\r"
-        assertEquals(listOf("VOLUME_UP", "VOLUME_DOWN", "MUTE", null), listOf("ADJUST_RAISE", "ADJUST_LOWER", "ADJUST_TOGGLE_MUTE", "ADJUST_SAME").map { AdbEar.volume(line(it)) })
-        assertNull(AdbEar.volume(""))
-        assertEquals(1826L, AdbEar.time("12-31 00:47:38:636 x")!! - AdbEar.time("12-31 00:47:36:810000000")!!)
-        assertNull(AdbEar.time("nada"))
-    }
-
-    /** Cada señal toma 700 ms; el aviso del volumen llega [delay] ms tarde y, mientras, otras teclas contestan. */
-    private inner class Silent(val keys: Map<String, String>, val delay: Long, val busy: Boolean = true) : IrEar {
-        var now = 1000L
-        val pressed = mutableListOf<Past>()
-        private var told = 0
-        private var other = false
-        fun emit(signal: IrSignal) { now += 100; other = busy && signal.text.endsWith("0"); keys[signal.text]?.let { pressed += Past(it, now) } }
-        override fun next(timeoutMs: Long): Heard? { if (other) { other = false; return heard("X", 7).copy(button = null) }; now += timeoutMs; return null }
-        override fun changed(): Boolean { val seen = pressed.count { it.at + delay <= now }; return (seen > told).also { told = seen } }
-        override fun past() = pressed.toList()
-        override fun close() {}
-    }
-
-    @Test fun theHourTellsWhichSignalMovedTheVolume() {
-        val keys = mapOf("NECext 404 e916" to "VOLUME_DOWN", "NECext 404 ea15" to "VOLUME_UP", "NECext 404 e817" to "MUTE")
-        for (delay in listOf(0L, 400, 900, 2000, 5000)) {
-            val tv = Silent(keys, delay)
-            val found = mutableMapOf<String, IrSignal>()
-            assertTrue(IrHunt(book, tv, tv::emit, { tv.now += it }, { tv.now }).complete(IrSignal.parse("NECext 404 e51a")!!, found, HashSet()))
-            assertEquals("$delay ms", keys, found.entries.associate { it.value.text to it.key })
-            assertEquals("queda sin silenciar", 0, tv.pressed.count { it.button == "MUTE" } % 2)
-            val first = Silent(mapOf("NECext 404 ea15" to "VOLUME_UP"), delay, busy = false)
-            assertEquals("NECext 404 ea15", IrHunt(book, first, first::emit, { first.now += it }, { first.now }).find()?.signal?.text)
+    /** Grabado en un Blaupunkt 32TBKGHD: 765 y, 10 ms después, 114 (bajar volumen); 766 y 115; 764 y 113. */
+    @Test fun theRealKeyMayComeAfterOneThatNobodyKnows() {
+        val pairs = mapOf("NECext 4040 db24" to (765 to 114), "NECext 4040 dc23" to (766 to 115), "NECext 4040 da25" to (764 to 113))
+        val coming = ArrayDeque<Heard>()
+        val sent = mutableListOf<String>()
+        val ear = object : IrEar {
+            override fun next(timeoutMs: Long) = coming.removeFirstOrNull()
+            override fun close() {}
         }
+        fun hunt() = IrHunt(book, ear, { s -> sent += s.text; pairs[s.text]?.let { (own, real) -> coming += Heard(null, own, null); coming += Heard(AdbEar.usual[real], real, null) } }, {})
+        val hit = hunt().find()!!
+        assertNotNull(hit.heard.button)
+        val found = hunt().start(hit)
+        assertTrue(hunt().complete(hit.signal, found, HashSet()))
+        assertEquals(mapOf("VOLUME_DOWN" to "NECext 4040 db24", "VOLUME_UP" to "NECext 4040 dc23", "MUTE" to "NECext 4040 da25"), found.mapValues { it.value.text })
+        assertEquals("no queda en silencio", 0, sent.count { it == "NECext 4040 da25" } % 2)
     }
 
-    /** Otra persona movió el volumen: no se inventa un código. */
-    @Test fun aVolumeChangeFromElsewhereIsNotLearned() {
-        val tv = Silent(emptyMap(), 0)
-        val found = mutableMapOf<String, IrSignal>()
-        IrHunt(book, tv, { tv.emit(it); if (tv.pressed.isEmpty() && tv.now > 9000) tv.pressed += Past("MUTE", tv.now) }, { tv.now += it }, { tv.now }).complete(volume, found, HashSet())
-        assertTrue(found.isEmpty())
+    /** Con el control ya en el banco, encontrarlo basta para tener todos sus botones, sin probar a ciegas. */
+    @Test fun aKnownRemoteIsCompleteInSeconds() {
+        val file = IrRemote.fromFile(File("../docs/controles/Blaupunkt-32TBKGHD-KTC.ir").readText())!!
+        assertEquals(28, file.buttons.size)
+        assertEquals(file.buttons, book.candidates("Blaupunkt").first().remote.buttons)
+        val names = file.buttons.entries.associate { it.value.text to it.key }
+        val tv = Tv(names.mapValues { heard(it.value, it.value.hashCode()) })
+        val hunt = hunt(tv)
+        val hit = hunt.find()!!
+        val found = hunt.start(hit)
+        hunt.known(hit, found)
+        assertTrue("${IrHunt.ENOUGH - found.keys}", found.keys.containsAll(IrHunt.ENOUGH - "POWER"))
+        println("control conocido: ${tv.sent.size} señales")
     }
 
-    @Test fun joinsBothWaysOfListening() {
-        val folder = createTempDirectory("tele").toFile()
-        File(folder, "conocido").writeText("")
-        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
-            thread(isDaemon = true) { runCatching { FakeTv.adb(server.accept(), folder) } }
-            val adb = Adb.connect("127.0.0.1", Identity.loadOrCreate(createTempDirectory("adb").toFile()), "prueba", port = server.localPort)
-            AdbEar(adb).use { ear ->
-                val keys = File(folder, "teclas")
-                val volume = File(folder, "volumen")
-                assertNull(ear.next(300))
-                volume.appendText(stamp() + " adjustSuggestedStreamVolume(sugg:X dir:ADJUST_TOGGLE_MUTE flags:0x1005) from a\r\n")
-                val since = uptime()
-                while (!ear.changed() && uptime() - since < 3000) Thread.sleep(20)
-                val past = ear.past().single()
-                assertEquals("MUTE", past.button)
-                assertTrue("${past.at - since} ms", kotlin.math.abs(past.at - since) < 1000)
-                keys.appendText("/dev/input/event0: 0001 00cc 00000001\r\n")
-                assertEquals("MENU", ear.next(3000)?.button)
-            }
-        }
+    @Test fun findingOneButtonAgainTakesSeconds() {
+        val all = book.candidates("Blaupunkt").first().remote.buttons
+        val down = all.getValue("VOLUME_DOWN")
+        val tv = Tv(mapOf(down.text to heard("VOLUME_DOWN")))
+        val found = (all - "VOLUME_DOWN").toMutableMap()
+        hunt(tv).complete(all.getValue("UP"), found, HashSet())
+        assertEquals(down, found["VOLUME_DOWN"])
+        assertTrue("${tv.sent.size} señales", tv.sent.size <= 10)
     }
+
+    @Test fun theSettingsPanelOfGoogleTvIsTheMenu() = assertEquals(listOf("MENU", "MENU"), listOf(AdbEar.usual[204], AdbEar.buttons["NOTIFICATION"]))
 
     @Test fun readsWhatTheTvSays() {
         assertEquals(115, AdbEar.key("/dev/input/event0: 0001 0073 00000001\r"))
