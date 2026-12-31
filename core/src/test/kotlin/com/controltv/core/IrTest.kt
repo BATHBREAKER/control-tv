@@ -130,6 +130,29 @@ class IrTest {
         assertTrue(IrFinder(emptyList()).exhausted)
     }
 
+    /** Al terminar las más probables se puede seguir con el resto, sin repetir. */
+    @Test fun goesOnWithTheSignalsLeft() {
+        val finder = IrFinder((1..200).map { candidate(remote("VOLUME_UP" to it)) })
+        assertEquals(150, finder.options.size); assertEquals(0, finder.untried)
+        while (finder.no()) Unit
+        assertTrue(finder.exhausted); assertEquals(50, finder.untried)
+        val last = finder.code()
+        finder.more()
+        assertFalse(finder.exhausted); assertEquals(150, finder.index); assertEquals(200, finder.options.size); assertNotEquals(last, finder.code())
+        while (finder.no()) Unit
+        assertTrue(finder.exhausted); assertEquals(0, finder.untried)
+    }
+
+    /** Un control sin «subir volumen» se prueba por otro botón. */
+    @Test fun remotesWithoutVolumeAreTriedToo() {
+        val finder = IrFinder(listOf(candidate(remote("VOLUME_UP" to 1, "MUTE" to 2)), candidate(remote("MUTE" to 3, "OK" to 4))))
+        assertEquals("VOLUME_UP", finder.button)
+        assertFalse(finder.no())
+        assertEquals("MUTE", finder.button); assertEquals(3, finder.code()); assertEquals(1, finder.options.size)
+        finder.yes()
+        assertTrue(finder.found); assertEquals(setOf("MUTE", "OK"), finder.result().buttons.keys)
+    }
+
     /** Un botón que falla con todas sus señales no se muestra; uno que no se pudo comprobar, sí. */
     @Test fun failedButtonsAreDroppedAndSkippedOnesKept() {
         fun finder() = IrFinder(listOf(candidate(remote("VOLUME_UP" to 1, "MUTE" to 2)), candidate(remote("VOLUME_UP" to 1, "MUTE" to 3)))).also { it.yes() }
@@ -145,6 +168,17 @@ class IrTest {
         assertNull(book.startsWith("RCA")); assertEquals(listOf("RCA"), book.startsWith("Indurama"))
         assertEquals(1, IrFinder(book.candidates("Indurama")).code())   // primero la emparentada
         assertEquals(2, IrFinder(book.candidates(null)).code())         // sin marca, la que usan más marcas
+    }
+
+    /** KTC fabrica televisores Blaupunkt: primero los códigos propios y después los del fabricante. */
+    @Test fun aBrandAlsoTriesItsManufacturer() {
+        val text = IrBook.write(mapOf("Blaupunkt" to listOf(remote("VOLUME_UP" to 1)), "KTC" to listOf(remote("VOLUME_UP" to 2)), "Otra" to listOf(remote("VOLUME_UP" to 3))))
+        val book = IrBook.read(ByteArrayInputStream(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(text.toByteArray()) } }.toByteArray()))
+        assertEquals(listOf("Blaupunkt", "KTC"), book.candidates("Blaupunkt").map { it.brand })
+        assertEquals(1, IrFinder(book.candidates("Blaupunkt")).code()); assertEquals(2, IrFinder(book.candidates("KTC")).code())
+        assertNull(book.startsWith("Blaupunkt"))
+        assertEquals(1, book.names.count { it == "KTC" })
+        assertEquals(1, book.candidates("Otra").size)
     }
 
     @Test fun tvSendsWhatTheRemoteHas() {

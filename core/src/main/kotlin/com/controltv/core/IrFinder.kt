@@ -8,6 +8,9 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
     private var left = candidates
     private val failed = HashSet<String>()
     private var steps = STEPS
+    private var all: List<IrSignal> = emptyList()
+    /** Se acabaron las señales más probables del primer botón y quedan otras. */
+    private var paused = false
 
     /** El botón que se está probando; null al terminar. */
     var button: String? = null; private set
@@ -17,7 +20,9 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
     /** La persona ya confirmó al menos un botón. */
     var matched = false; private set
     val found get() = button == null && matched
-    val exhausted get() = button == null && !matched
+    val exhausted get() = !matched && (button == null || paused)
+    /** Las que faltan por probar cuando ninguna de las más probables sirvió. */
+    val untried get() = if (paused) all.size - options.size else 0
 
     init { advance() }
 
@@ -28,6 +33,7 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
             val different = ranked(next)
             if (different.size > 1 || (!matched && different.isNotEmpty())) {
                 button = next
+                all = different
                 options = different.take(if (matched) LATER_TRIES else FIRST_TRIES)
                 index = 0
                 return
@@ -41,7 +47,9 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
     /** Las señales distintas para [name], de la que más promete a la que menos. */
     private fun ranked(name: String): List<IrSignal> = left.filter { name in it.remote.buttons }.groupBy { it.remote.buttons.getValue(name) }.entries
         // Entre marcas, vale más la señal que usan muchas que la repetida en una sola.
-        .sortedWith(compareBy<Map.Entry<IrSignal, List<IrBook.Candidate>>> { e -> e.value.minOf { it.tier } }.thenByDescending { e -> e.value.map { it.brand }.distinct().size }.thenByDescending { e -> e.value.sumOf { it.weight } })
+        .sortedWith(compareBy<Map.Entry<IrSignal, List<IrBook.Candidate>>> { e -> e.value.minOf { it.tier } }.thenByDescending { e -> e.value.map { it.brand }.distinct().size }.thenByDescending { e -> e.value.sumOf { it.weight } }
+            // Las grabadas en crudo suelen ser copias imprecisas de otras: a igualdad, después.
+            .thenBy { e -> e.key.text.startsWith("RAW") })
         .map { it.key }
 
     fun yes() {
@@ -53,12 +61,23 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
         advance()
     }
 
-    /** false si ya no hay más señales para este botón: se sigue con el siguiente, o termina sin éxito si era el primero. */
+    /** false si ya no hay más señales para este botón: se sigue con el siguiente. Si nada ha funcionado, solo con los controles que no lo traen. */
     fun no(): Boolean {
         if (index + 1 < options.size) { index++; return true }
         val name = button ?: return false
-        if (matched) { failed += name; advance() } else { button = null }
+        if (matched) failed += name
+        else if (options.size < all.size) { paused = true; return false }
+        else left = left.filter { name !in it.remote.buttons }
+        advance()
         return false
+    }
+
+    /** Sigue con las señales que faltaban. */
+    fun more() {
+        if (!paused) return
+        paused = false
+        index = options.size
+        options = all
     }
 
     fun previous() { if (index > 0) index-- }

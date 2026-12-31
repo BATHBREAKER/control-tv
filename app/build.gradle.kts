@@ -15,8 +15,8 @@ android {
         applicationId = "com.controltv.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.4.0"
+        versionCode = 13
+        versionName = "1.4.1"
     }
     if (forPlay) signingConfigs.create("play") {
         val key = Properties().apply { playKey.inputStream().use { load(it) } }

@@ -33,7 +33,7 @@ import com.controltv.app.Screen
 import java.text.Normalizer
 
 /** Las que más se buscan, primero. */
-private val common = listOf("Samsung", "LG", "Sony", "Riviera", "Indurama", "Hisense", "TCL", "RCA", "Hyundai", "Panasonic", "Philips", "Sharp")
+private val common = listOf("Samsung", "LG", "Sony", "Riviera", "Indurama", "Hisense", "TCL", "RCA", "Hyundai", "Blaupunkt", "Panasonic", "Philips", "Sharp")
 
 private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter(Char::isLetterOrDigit)
 
@@ -96,7 +96,8 @@ private val questions = mapOf(
             IrStep.NOTHING -> {
                 Text("El televisor no obedeció ninguna señal.", style = MaterialTheme.typography.titleMedium)
                 Tip("Revisa que esté encendido, acércate a uno o dos metros y apunta con el borde de arriba del celular a la parte de abajo del televisor. Quita la funda si tapa ese borde.")
-                MainButton("Probar otra vez", Icons.Outlined.Autorenew) { model.ir.start(screen.brand, screen.replacing) }
+                if (screen.untried > 0) MainButton("Probar las ${screen.untried} que faltan", Icons.Outlined.Search) { model.ir.more() }
+                SoftButton("Probar otra vez", Icons.Outlined.Autorenew) { model.ir.start(screen.brand, screen.replacing) }
                 if (screen.brand != null && screen.startsWith == null) SoftButton("Probar señales de otras marcas", Icons.Outlined.Search) { model.ir.start(null, screen.replacing) }
                 SoftButton("Elegir otra marca", Icons.Outlined.SettingsRemote, outlined = true) { model.ir.chooseBrand() }
             }
@@ -125,8 +126,8 @@ private val questions = mapOf(
     Text("${question.action}: señal ${screen.index + 1} de ${screen.total}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, color = Deep)
     if (screen.auto) {
         LinearProgressIndicator({ (screen.index + 1f) / screen.total }, Modifier.fillMaxWidth(), Turquoise, Mist)
-        Text("Probando una señal tras otra. Avísame apenas suba el volumen.", style = MaterialTheme.typography.bodyLarge)
-        MainButton("¡Subió!", Icons.Outlined.Stop) { model.ir.stop() }
+        Text("Probando una señal tras otra. Avísame apenas responda.", style = MaterialTheme.typography.bodyLarge)
+        MainButton("¡Respondió!", Icons.Outlined.Stop) { model.ir.stop() }
         return
     }
     if (!screen.sent) {

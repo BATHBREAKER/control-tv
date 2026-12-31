@@ -60,6 +60,7 @@ class IrFlow(
             it.copy(
                 button = now.button, index = now.index, total = now.options.size, sent = sent, matched = now.matched,
                 step = if (now.found) IrStep.DONE else if (now.exhausted) IrStep.NOTHING else IrStep.TESTING, buttons = if (now.found) remote!!.available.size else 0,
+                untried = now.untried,
             )
         }
     }
@@ -84,6 +85,9 @@ class IrFlow(
         stop()
         if (finder?.no() == true) send() else show(sent = false)
     }
+
+    /** Sigue con las señales menos comunes. */
+    fun more() { stop(); finder?.more(); show(sent = false) }
 
     fun previous() { stop(); finder?.previous(); send() }
     fun skip() { stop(); finder?.skip(); show(sent = false) }

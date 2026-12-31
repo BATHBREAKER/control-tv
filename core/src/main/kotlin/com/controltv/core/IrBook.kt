@@ -17,8 +17,10 @@ class IrBook private constructor(private val brands: Map<String, List<Candidate>
 
     /** Controles para probar con [brand]; null, o una marca sin códigos propios, prueba también los más comunes de todas. */
     fun candidates(brand: String?): List<Candidate> {
-        brands[brand]?.let { return it }
         val near = relatives[brand].orEmpty()
+        brands[brand]?.let { own ->
+            return own + near.flatMapIndexed { i, name -> brands[name].orEmpty().map { Candidate(it.remote, it.weight, i + 1, name) } }
+        }
         return near.flatMapIndexed { tier, name -> brands[name].orEmpty().map { Candidate(it.remote, it.weight, tier, name) } } +
             brands.filterKeys { it !in near }.values.flatten().map { Candidate(it.remote, it.weight, near.size, it.brand) }
     }
@@ -28,12 +30,14 @@ class IrBook private constructor(private val brands: Map<String, List<Candidate>
 
     companion object {
         /**
-         * Marcas de Ecuador sin códigos publicados. RCA, porque allá se vende un mismo control para RCA, Riviera, Indurama y Global;
+         * Marcas por las que seguir. Las de Ecuador no tienen códigos publicados: RCA, porque allá se vende un mismo control para RCA, Riviera, Indurama y Global;
          * Hisense, porque fabrica varios Riviera. Son pistas: hay que confirmarlas en televisores reales.
+         * Blaupunkt sí tiene códigos, pero hay televisores suyos hechos por KTC (visto en uno con Google TV).
          */
         private val relatives = mapOf(
             "Riviera" to listOf("Hisense", "RCA"), "Indurama" to listOf("RCA"), "Global" to listOf("RCA"),
             "Diggio" to emptyList(), "Innova" to emptyList(), "Tekno" to emptyList(), "StarGold" to emptyList(),
+            "Blaupunkt" to listOf("KTC"), "KTC" to listOf("Blaupunkt"),
         )
 
         fun read(input: InputStream): IrBook = GZIPInputStream(input).bufferedReader().useLines { lines ->

@@ -93,3 +93,12 @@ No se encontró ningún proyecto ni código infrarrojo publicado con ese nombre.
 3. Herramienta que arma el archivo de códigos.
 4. Agregar por marca, guardar y mostrar el control.
 5. Marcas emparentadas, «No encuentro mi marca» e importar `.ir`.
+
+## Blaupunkt hecho por KTC (2026-12-30)
+
+Visto en un Blaupunkt con Google TV (Android 11, placa Realtek), leyendo por adb sin cambiar nada:
+
+- Su receptor se llama `IR_KTCIR`. La tabla de códigos del televisor no se puede leer sin permisos de fábrica.
+- El receptor (`/dev/input/event0`) anuncia `MSC_SCAN`: con `getevent -l` y el control original debería verse el código de cada botón. Falta probarlo.
+- El banco trae un control KTC (NEC, dirección 0x20) y dos Blaupunkt. La señal de subir volumen de KTC es la 112 de las comunes en la 1.4.0, así que quien probó las 150 ya la envió.
+- De 814 señales distintas para subir volumen, la 1.4.0 solo ofrecía 150. Desde la 1.4.1 se puede seguir con el resto, y los 69 controles que no traen ese botón se prueban con otro.
