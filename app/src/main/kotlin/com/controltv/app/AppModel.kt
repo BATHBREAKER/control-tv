@@ -24,6 +24,7 @@ import com.controltv.core.HidTv
 import com.controltv.core.Key
 import com.controltv.core.LgTv
 import com.controltv.core.NoVoice
+import com.controltv.core.Lan
 import com.controltv.core.NotAllowed
 import com.controltv.core.NotPaired
 import com.controltv.core.NotSupported
@@ -103,6 +104,11 @@ sealed interface Screen {
     data class Bluetooth(val step: BtStep, val found: List<BtDevice> = emptyList(), val name: String? = null, val error: String? = null, val location: Boolean = false) : Screen
     /** Arreglar un botón. [button] null: falta elegirlo; [total] null: buscando señales. */
     data class IrFix(val tv: Tv, val button: String? = null, val index: Int = 0, val total: Int? = null, val sent: Boolean = false) : Screen
+    /** Por qué no aparece un televisor. [target]: la IP que se está revisando. [answering]: equipos que han contestado. */
+    data class Doctor(
+        val target: String? = null, val running: Boolean = true, val net: com.controltv.core.Doctor.Net? = null, val answering: Int = 0, val hosts: List<com.controltv.core.Doctor.Host> = emptyList(),
+        val path: List<String> = emptyList(), val end: com.controltv.core.Doctor.Conclusion? = null, val report: String? = null,
+    ) : Screen
 }
 
 data class UiState(
@@ -167,6 +173,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     val hunt = HuntFlow(app, viewModelScope, state, infrared, { identity }, phoneName, ::open)
 
+    val doctor = DoctorFlow(app, viewModelScope, state, { finder }, { identity })
+
     init {
         val tvs = saved.all()
         state.update { it.copy(infrared = infrared.present, bluetooth = bluetooth.present, saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
@@ -183,6 +191,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             is Screen.IrFix -> linkInfrared(screen.tv)
             is Screen.Bluetooth -> if (screen.step != BtStep.UNSUPPORTED) bt.start(screen.error)
             is Screen.IrBrands, is Screen.IrTest, is Screen.IrHunt -> {}
+            is Screen.Doctor -> if (screen.end == null) doctor.start(screen.target)
         }
     }
 
@@ -190,10 +199,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         ir.stop()
         bt.stop()
         hunt.pause()
+        doctor.stop()
         searchJob?.cancel()
         if ((state.value.screen as? Screen.Pair)?.step == PairStep.APPROVE) pairJob?.cancel()
         unlink()
         bluetooth.release()
+        viewModelScope.launch(io) { finder.release() }
     }
 
     override fun onCleared() {
@@ -219,13 +230,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addByIp(text: String) {
-        val host = text.trim()
-        val parts = host.split('.').map { it.toIntOrNull() }
-        if (parts.size != 4 || parts.any { it == null || it !in 0..255 }) return notify("La IP tiene este formato: 192.168.1.50")
+        val host = validIp(text) ?: return
         viewModelScope.launch {
             val tv = withContext(io) { finder.identify(host) }
-            if (tv == null) notify("No encontré un televisor compatible en $host. Revisa que esté encendido y en el mismo Wi-Fi.") else choose(tv)
+            // Decir «no lo encontré» no ayuda: se revisa y se explica por qué.
+            if (tv == null) doctor.start(host) else choose(tv)
         }
+    }
+
+    private fun validIp(text: String): String? = text.trim().takeIf { Lan.number(it) != null }.also { if (it == null) notify("La IP tiene este formato: 192.168.1.50") }
+
+    fun diagnose(ip: String? = null) {
+        searchJob?.cancel()
+        doctor.start(if (ip == null) null else validIp(ip) ?: return)
     }
 
     fun choose(tv: TvInfo) {
@@ -266,6 +283,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun showTvs() {
         ir.stop()
         bt.stop()
+        doctor.stop()
         unlink()
         bluetooth.release()
         pairJob?.cancel()
@@ -311,7 +329,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 pairStep(
                     PairStep.REFUSED,
                     if (e is NotSupported) TOO_NEW
-                    else if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor."
+                    else if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor." + if (tv.brand == Brand.SAMSUNG) " Si el aviso ya no sale, en el televisor entra a Ajustes → General → Administrador de dispositivos externos → Administrador de conexión de dispositivos → Lista de dispositivos, y permite este celular." else ""
                     else "El televisor no respondió. Enciéndelo y toca «Intentar de nuevo».",
                 )
             }
@@ -366,6 +384,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         val opened = { socket: java.io.Closeable -> if (job?.isActive == false) socket.close() else dialing = socket }
         val live = withContext(io) {
+            finder.stayOnWifi()
             when (tv.brand) {
                 Brand.SAMSUNG -> SamsungTv.connect(tv.host, identity, saved, listener, opened = opened)
                 Brand.VIDAA -> VidaaTv.connect(tv.host, identity, listener, opened = opened)
@@ -447,7 +466,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val lost = CompletableDeferred<Exception?>()
                 try {
                     val ready = CompletableDeferred<Unit>()
-                    remote = withContext(io) { Remote.connect(tv.host, identity, tv.pin, events(ready, lost)) }
+                    remote = withContext(io) { finder.stayOnWifi(); Remote.connect(tv.host, identity, tv.pin, events(ready, lost)) }
                     withTimeout(8000) { ready.await() }
                     failures = 0
                     refusals = 0

@@ -112,8 +112,14 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [ ] Repetir la búsqueda desde cero con la 1.8.4 en un televisor real
 - [x] ADB: un comando que contestaba y cerraba al instante se tomaba como fallo
 
+### Fase 7: que LG y Samsung aparezcan (1.9.0)
+- [x] La búsqueda escucha los anuncios SSDP de LG y Samsung, cubre redes de hasta 1.022 equipos y la zona Wi-Fi del celular, y se queda en el Wi-Fi aunque no tenga internet (emulador)
+- [x] Diagnóstico «¿No aparece tu televisor?»: ping, puertos, anuncios y camino hasta la IP; dice la causa y qué hacer, y comparte un informe (casos simulados)
+- [ ] Correrlo con el LG de prueba, que obedece por infrarrojo y no aparece por Wi-Fi, y anotar el informe
+- [ ] Según el informe: agregar LG de 2012 y 2013 (NetCast) o Samsung anteriores a 2016
+
 ### Siguiente, en este orden
-1. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
+1. **LG por Wi-Fi.** El LG de prueba no aparece en la red. El diagnóstico de la 1.9.0 dirá si es la red, un ajuste del televisor o un modelo anterior a 2014 (NetCast).
 2. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
 3. **Números y apps** en «Arreglar un botón».
 4. **Antes de Google Play:** revisar el origen de los códigos infrarrojos (`docs/LICENCIAS.md`) y actualizar ficha y capturas.

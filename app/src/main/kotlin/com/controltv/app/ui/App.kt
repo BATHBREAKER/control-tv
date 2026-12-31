@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -70,6 +71,7 @@ import kotlinx.coroutines.delay
                 is Screen.Bluetooth -> BtScreen(screen, model)
                 is Screen.IrHunt -> HuntScreen(screen, model)
                 is Screen.IrFix -> IrFixScreen(ui, screen, model)
+                is Screen.Doctor -> DoctorScreen(screen, model)
             }
         }
     }
@@ -131,6 +133,7 @@ import kotlinx.coroutines.delay
                     }
                 }
             }
+            if (!ui.searching) item { SoftButton("¿No aparece tu televisor?", Icons.Outlined.NetworkCheck) { model.diagnose() } }
             if (ui.saved.isNotEmpty()) {
                 item { Section("Tus televisores") }
                 items(ui.saved, key = { "s" + it.id }) { tv ->
@@ -160,7 +163,7 @@ import kotlinx.coroutines.delay
             title = { Text("IP del televisor") },
             text = {
                 Column {
-                    Text("En el televisor: Configuración → Red e Internet → tu red.")
+                    Text("En el televisor, entra a los ajustes de red y busca «Dirección IP». Si no conecta, te digo por qué.")
                     OutlinedTextField(
                         ip, { ip = it }, Modifier.padding(top = 12.dp), singleLine = true, placeholder = { Text("192.168.1.50") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

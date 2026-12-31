@@ -46,6 +46,25 @@ private enum class Gesture(val title: String, val text: String) {
 
 private class Topic(val title: String, val detail: String, val icon: ImageVector, val steps: List<String>, val gestures: List<Gesture> = emptyList(), val note: String? = null, val guide: Boolean = false)
 
+/** Para cualquier televisor: qué esperar de la app y qué hacer si no aparece. */
+private val basics = listOf(
+    Topic("Qué puede y qué no puede", "Léelo antes de empezar", Icons.Outlined.Info, listOf(
+        "**Por Wi-Fi:** el televisor tiene que tener Wi-Fi o cable de red, estar encendido y en la **misma red** que el celular.",
+        "**Por infrarrojo:** sirve para televisores sin Wi-Fi, pero el **celular** necesita un emisor. Muchos no lo tienen; la app te avisa.",
+        "**Por Bluetooth:** el celular se empareja como un control. Depende del celular y del televisor, y está **en prueba**.",
+        "**No todos los botones sirven en todos los televisores.** Cada marca y cada modelo decide qué obedece.",
+        "**Encender el televisor** es lo que más falla: apagados, muchos se desconectan. Ten a mano el control original.",
+        "La app **no arregla** el Wi-Fi, no cambia el router ni funciona desde otra casa.",
+    ), note = "La app no hace magia: hace lo posible con lo que tu televisor y tu celular permiten. Si algo no se puede, te lo dice y te propone otro camino."),
+    Topic("Mi televisor no aparece", "Qué revisar, paso a paso", Icons.Outlined.Search, listOf(
+        "**Enciende** el televisor y deja la pantalla prendida.",
+        "En el celular, abre Ajustes → Wi-Fi y mira el **nombre de tu red**.",
+        "En el televisor, abre los ajustes de red. Tiene que decir **el mismo nombre**. La red de invitados no sirve.",
+        "En la lista de televisores, toca **Buscar de nuevo**.",
+        "Si sigue sin salir, toca **«¿No aparece tu televisor?»**. La app revisa tu red y te dice qué encontró y qué hacer.",
+    ), note = "Si el televisor no tiene Wi-Fi, no va a aparecer: agrégalo por infrarrojo o por Bluetooth, si tu celular lo permite."),
+)
+
 private val topics = listOf(
     Topic("Conectar mi televisor", "Solo la primera vez", Icons.Outlined.Wifi, listOf(
         "Enciende el televisor y conecta el celular al **mismo Wi-Fi**.",
@@ -223,7 +242,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
 /** Manual de la app. [onSetup] abre la guía del mouse; es null si todavía no hay un televisor conectado. */
 @Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onFix: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
-    val topics = remember(brand) { topicsFor(brand) }
+    val topics = remember(brand) { topicsFor(brand).let { it.take(1) + basics + it.drop(1) } }
     val topic = chosen?.let(topics::getOrNull)
     BackHandler(topic != null || onClose != null) { if (topic != null) chosen = null else onClose?.invoke() }
     // Cada página empieza arriba.
