@@ -64,7 +64,7 @@ class Finder(context: Context, private val identity: Identity) {
         Brand.LG -> LgTv.identify(host, identity)
         Brand.SAMSUNG -> SamsungTv.identify(host)
         // Un Hisense o Riviera con Android TV podría atender también aquí: ese se maneja mejor como Android TV.
-        Brand.INFRARED -> null
+        Brand.INFRARED, Brand.BLUETOOTH -> null
         Brand.VIDAA -> if (answers(host, TvTls.PAIRING_PORT)) null else VidaaTv.identify(host, identity)
     }
 

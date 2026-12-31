@@ -17,6 +17,7 @@ import com.controltv.core.Credentials
 import com.controltv.core.Identity
 import com.controltv.core.IrRemote
 import com.controltv.core.IrTv
+import com.controltv.core.HidTv
 import com.controltv.core.Key
 import com.controltv.core.LgTv
 import com.controltv.core.NoVoice
@@ -60,6 +61,9 @@ enum class Link { CONNECTING, READY, RETRYING }
 /** Android TV vincula con un código; LG y Samsung, aceptando un aviso en el televisor; VIDAA no pide nada. */
 enum class PairStep { REQUESTING, CODE, CHECKING, APPROVE, REFUSED }
 
+/** Agregar un televisor por Bluetooth. WAITING: el televisor busca al celular, y no al revés. */
+enum class BtStep { PERMISSION, TURN_ON, SEARCHING, CHOOSING, PAIRING, WAITING, UNSUPPORTED }
+
 enum class IrStep { LOADING, TESTING, NOTHING, DONE }
 
 sealed interface PointerState {
@@ -84,6 +88,8 @@ sealed interface Screen {
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
         val untried: Int = 0, val resume: Int = 0,
     ) : Screen
+    /** [name]: el televisor con el que se está emparejando. [location]: este Android pide la Ubicación encendida para buscar. */
+    data class Bluetooth(val step: BtStep, val found: List<BtDevice> = emptyList(), val name: String? = null, val error: String? = null, val location: Boolean = false) : Screen
     /** Arreglar un botón. [button] null: falta elegirlo; [total] null: buscando señales. */
     data class IrFix(val tv: Tv, val button: String? = null, val index: Int = 0, val total: Int? = null, val sent: Boolean = false) : Screen
 }
@@ -104,6 +110,8 @@ data class UiState(
     val notice: String? = null,
     /** El celular tiene emisor infrarrojo. */
     val infrared: Boolean = false,
+    /** El celular tiene Bluetooth y su Android permite usarlo como control. */
+    val bluetooth: Boolean = false,
 )
 
 /** Apps con botón propio. [link] es el enlace que abre solo esa app; [id], su nombre interno en el TV. */
@@ -142,11 +150,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val infrared = Infrared(app)
     private val irWaiting = AtomicInteger()
     val ir = IrFlow(app, viewModelScope, state, infrared, sendOrder, ::open)
+    private val bluetooth = Bluetooth.of(app)
+    val bt = BtFlow(viewModelScope, state, bluetooth, ::open)
     val irFix = IrFix(viewModelScope, state, infrared, sendOrder, ::open)
 
     init {
         val tvs = saved.all()
-        state.update { it.copy(infrared = infrared.present, saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
+        state.update { it.copy(infrared = infrared.present, bluetooth = bluetooth.present, saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
     }
 
     // ---- Ciclo de vida: fuera de pantalla no se mantiene ninguna conexión ----
@@ -158,19 +168,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // LG y Samsung: al salir se dejó de esperar el permiso; al volver se pide otra vez.
             is Screen.Pair -> if (screen.step == PairStep.APPROVE) startPairing(screen.tv)
             is Screen.IrFix -> linkInfrared(screen.tv)
+            is Screen.Bluetooth -> if (screen.step != BtStep.UNSUPPORTED) bt.start(screen.error)
             is Screen.IrBrands, is Screen.IrTest -> {}
         }
     }
 
     fun onStop() {
         ir.stop()
+        bt.stop()
         searchJob?.cancel()
         if ((state.value.screen as? Screen.Pair)?.step == PairStep.APPROVE) pairJob?.cancel()
         unlink()
+        bluetooth.release()
     }
 
     override fun onCleared() {
         unlink()
+        bluetooth.release()
         closeLater(pairing)
     }
 
@@ -220,7 +234,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun showTvs() {
         ir.stop()
+        bt.stop()
         unlink()
+        bluetooth.release()
         pairJob?.cancel()
         closeLater(pairing)
         pairing = null
@@ -303,6 +319,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** Conecta con un LG, Samsung o VIDAA. Sin [saved], espera a que acepten el aviso. */
     private suspend fun dial(tv: TvInfo, saved: Credentials?): Session {
+        if (tv.brand == Brand.BLUETOOTH) {
+            val lost = CompletableDeferred<Exception>()
+            return Session(bluetooth.connect(tv.host) { lost.complete(it) }, lost) { null }
+        }
         val job = kotlin.coroutines.coroutineContext[Job]
         val lost = CompletableDeferred<Exception>()
         var volume: Pair<Int, Boolean>? = null
@@ -342,6 +362,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     ensureActive()   // un intento viejo no debe tocar el televisor que se abrió después
                     if (e is NotAllowed) return@launch startPairing(tv.info, "El televisor pide permiso otra vez.")
                     if (generateSequence<Throwable>(e) { it.cause }.any { it is TvIdentityChanged }) return@launch forgotten(tv)
+                    if (tv.brand == Brand.BLUETOOTH && failures == 0) bluetoothTrouble(e)?.let(::notify)
                     // Una sola negativa puede ser del rato en que el TV no acepta conexiones.
                     if (e is NotSupported && failures >= 2) { notify(TOO_NEW); return@launch showTvs() }
                 }
@@ -351,10 +372,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 setLink(tv, Link.RETRYING)
                 // Los VIDAA cortan cada pocos minutos y tardan unos 20 segundos en volver a atender: se insiste seguido.
                 val vidaa = tv.brand == Brand.VIDAA
-                if (failures == 2 && !vidaa) tv = relocated(tv)
+                if (failures == 2 && !vidaa && tv.brand != Brand.BLUETOOTH) tv = relocated(tv)
                 delay(minOf(1000L * failures, if (vidaa) 3000L else 8000L))
             }
         }
+    }
+
+    /** Lo que la persona puede arreglar. null: solo queda esperar a que el televisor conteste. */
+    private fun bluetoothTrouble(error: Exception) = when {
+        !bluetooth.allowed() -> "Falta el permiso de dispositivos cercanos. Actívalo en los ajustes de la app."
+        !bluetooth.on -> "Enciende el Bluetooth del celular. La app se conecta sola."
+        error is NoHid -> "El celular no dejó usar el Bluetooth como control. Cierra otras apps de control remoto y vuelve a abrir esta."
+        else -> null
     }
 
     private fun forgotten(tv: Tv) {
@@ -524,6 +553,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private fun wake(tv: Tv) {
         val macs = tv.credentials?.macs.orEmpty()
         if (tv.brand == Brand.VIDAA) return notify("Si el televisor está encendido, espera unos segundos: se está reconectando. Si está apagado, enciéndelo con su control original.")
+        if (tv.brand == Brand.BLUETOOTH) return notify("El televisor no está conectado. Si está apagado, enciéndelo con el botón que trae en el borde o por detrás.")
         if (macs.isEmpty()) return notify("Este televisor solo se puede encender con su control original.")
         notify("Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.")
         viewModelScope.launch(io) { macs.forEach { runCatching { wakeOnLan(it) } } }
@@ -603,7 +633,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         smart?.let { tv ->
             viewModelScope.launch {
                 when (withContext(sendOrder) { runCatching { tv.type(text) } }.getOrNull()) {
-                    true -> onSent()
+                    true -> {
+                        onSent()
+                        if (tv is HidTv && Typing.plain(text) != text) notify("Por Bluetooth se escribe sin tildes ni ñ.")
+                    }
                     // El texto se conserva en el celular por si no llegó.
                     false -> notify("¿No apareció en el televisor? Entra primero donde se escribe, hasta que salga su teclado, y envíalo otra vez. YouTube y otras apps con teclado propio pueden no aceptarlo.")
                     null -> notify("No se pudo enviar el texto. Inténtalo otra vez.")

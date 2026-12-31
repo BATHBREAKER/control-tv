@@ -25,7 +25,7 @@ Si ADB está apagado, todo funciona menos el puntero; el táctil pasa a "desliza
 
 ### Alternativas descartadas
 
-- **Mouse por Bluetooth:** segundo emparejamiento y no todos los celulares lo permiten. Queda como plan B.
+- **Mouse por Bluetooth como vía principal:** segundo emparejamiento y no todos los celulares lo permiten. Desde la 1.7.0 existe como control aparte, para usar sin Wi-Fi.
 - **App auxiliar en el TV:** hay que instalar y mantener dos apps, y el puntero sería simulado.
 
 ### Seguridad
@@ -71,7 +71,7 @@ Marcado = comprobado en el Blaupunkt o en el Xiaomi.
 - [x] Varios celulares vinculados al mismo TV sin borrarse entre sí
 - [x] Xiaomi MiTV-AFKR0: vínculo, volumen, texto, mouse y YouTube. El menú Configuración del TV ignora dónde apunta el mouse (abre lo resaltado); también pasa con el clic propio de Android
 - [ ] "Depuración inalámbrica" con código, para los TV sin puerto 5555
-- [ ] Mouse por Bluetooth como alternativa
+- [x] Mouse por Bluetooth como alternativa (1.7.0, falta un televisor real)
 - [ ] Pruebas en otras marcas
 
 ### Fase 3: publicación
@@ -99,8 +99,14 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [x] Infrarrojo: ayuda dentro de la prueba, y seguir otro día donde se dejó
 - [x] Guía de infrarrojo en PDF (`docs/Guia-Infrarrojo.pdf`), capítulo en el manual y video (`videos/ControlTV-infrarrojo.mp4`)
 
+### Fase 6: sin Wi-Fi y sin el control original (1.7.0)
+- [x] El celular como control Bluetooth: botones, mouse, teclado y números (televisor simulado; el registro como control, comprobado en Android 16)
+- [ ] Probarlo en el Blaupunkt 32TBKGHD y anotar si hay que aceptar algo en la tele
+- [ ] Ver si enciende el televisor apagado
+- [ ] Búsqueda infrarroja automática: el celular envía y el televisor confirma por Wi-Fi
+
 ### Siguiente, en este orden
-1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Leer desde el propio televisor (por red, solo lectura) qué código llega al apretar cada botón del control original. Si no llega nada, ese control es Bluetooth o el receptor no lo reconoce.
+1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Su control original está dañado: no sirve para copiarlo. El televisor (modelo 32TBKGHD, placa KTC, procesador RTD2841A) recibe por `IR_KTCIR`; su tabla de señales está en el núcleo y no se puede leer sin ser administrador, pero sí se ve en vivo cada tecla que reconoce. Con eso se puede buscar sola.
 2. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
 3. **Compartir un control encontrado.** Guardar el control que ya funciona como archivo `.ir`, para pasarlo a otro celular sin repetir la búsqueda.
 4. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.

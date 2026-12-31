@@ -56,6 +56,7 @@ import com.controltv.app.R
 import com.controltv.core.Brand
 import com.controltv.core.Feature
 import com.controltv.core.IrRemote
+import com.controltv.core.HidTv
 import com.controltv.core.Key
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -77,7 +78,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
     LaunchedEffect(ui.pointer, tab) { if (tab == Tab.TOUCH && ui.pointer == PointerState.AskingOnTv) setup = true }
     if (setup) return MouseSetup(ui.pointer, model) { setup = false; if (tab == Tab.TOUCH && ui.pointer == PointerState.AskingOnTv) tab = Tab.REMOTE }
     val infrared = screen.tv.brand == Brand.INFRARED
-    val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else null }
+    val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else if (screen.tv.brand == Brand.BLUETOOTH) HidTv.available else null }
     val tabs = Tab.entries.filter { !infrared || (it != Tab.TYPE && (it != Tab.TOUCH || arrows.all { a -> a.name in buttons.orEmpty() })) }
     if (tab !in tabs) tab = Tab.REMOTE
     BackHandler { if (tab != Tab.REMOTE) tab = Tab.REMOTE else model.showTvs() }
@@ -91,7 +92,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
                     Box(Modifier.size(8.dp).background(if (ready) Turquoise else MaterialTheme.colorScheme.error, CircleShape))
                     Text(
                         when (screen.link) {
-                            Link.READY -> if (infrared) "Infrarrojo: apunta al televisor" else if (ui.pointer == PointerState.AskingOnTv) "La tele pide permiso para el mouse" else "Conectado"
+                            Link.READY -> if (infrared) "Infrarrojo: apunta al televisor" else if (ui.pointer == PointerState.AskingOnTv) "La tele pide permiso para el mouse" else if (screen.tv.brand == Brand.BLUETOOTH) "Conectado por Bluetooth" else "Conectado"
                             Link.CONNECTING -> "Conectando…"
                             Link.RETRYING -> "Sin respuesta. Reintentando…"
                         },

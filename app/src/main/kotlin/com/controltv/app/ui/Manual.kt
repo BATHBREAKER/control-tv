@@ -143,10 +143,43 @@ private val infraredTopics = listOf(
     )),
 )
 
+private val bluetoothTopics = listOf(
+    Topic("Conectar mi televisor", "Solo la primera vez", Icons.Outlined.Bluetooth, listOf(
+        "Enciende el televisor y quédate a menos de **cinco metros**.",
+        "En la lista de televisores, toca **Agregar por Bluetooth** y permite los dispositivos cercanos.",
+        "Toca el nombre de tu televisor y acepta **Emparejar** en el celular.",
+        "Si la tele también pregunta, acepta ahí con sus **botones**, con un **mouse USB** o con esta app por **Wi-Fi**.",
+        "¡Listo! La próxima vez se conecta solo.",
+    ), note = "Muchos televisores solo aparecen mientras están buscando un control nuevo. Si no sale en la lista, usa «Que la tele busque mi celular»."),
+    Topic("Que la tele busque mi celular", "Si no aparece en la lista", Icons.Outlined.Search, listOf(
+        "En la app, toca **Que la tele busque mi celular** y acepta que sea visible.",
+        "En el televisor: **Configuración → Controles remotos y accesorios → Vincular accesorio**.",
+        "Elige el **nombre de tu celular** y acepta en los dos.",
+    ), note = "Los nombres del menú cambian un poco de una marca a otra."),
+    topics[4],
+    Topic("Mouse y Deslizar", "Gestos en movimiento", Icons.Outlined.TouchApp, listOf(
+        "En la pestaña **Táctil**, elige arriba **Mouse** o **Deslizar**.",
+        "**Mouse** mueve la flecha del televisor. No hay que activar nada.",
+        "**Deslizar** salta de una opción a otra.",
+    ), Gesture.entries, note = "Algunas apps y menús no obedecen a la flecha. Ahí usa Deslizar o los botones."),
+    Topic("Escribir y dictar", "Búsquedas sin sufrir con las flechas", Icons.Outlined.Keyboard, listOf(
+        "En el televisor, entra donde quieres **escribir**.",
+        "En la pestaña **Teclado**, escribe o toca el **micrófono** para dictar.",
+        "Toca **Escribir en el TV** y después **Aceptar**.",
+    ), note = "Por Bluetooth se escribe sin tildes ni ñ. La búsqueda funciona igual."),
+    Topic("Algo no funciona", "Soluciones rápidas", Icons.Outlined.Build, listOf(
+        "**Dice «Sin respuesta»:** revisa que el televisor esté encendido y el Bluetooth del celular también.",
+        "**No enciende el televisor:** apagado, muchos no escuchan al celular. Usa el botón que trae en el borde o por detrás.",
+        "**No se conecta más:** borra el televisor en los ajustes de Bluetooth del celular y agrégalo de nuevo en la app.",
+        "**Otra app de control:** ciérrala. El celular solo puede ser control en una app a la vez.",
+    ), note = "Por Bluetooth no se ve el número del volumen ni se abren apps con un toque. Si puedes, usa el Wi-Fi: hace más cosas."),
+)
+
 /** Lo que cambia en LG, Samsung y VIDAA; lo demás se comparte. */
 private fun topicsFor(brand: Brand): List<Topic> {
     if (brand == Brand.ANDROID) return topics
     if (brand == Brand.INFRARED) return infraredTopics
+    if (brand == Brand.BLUETOOTH) return bluetoothTopics
     val mouse = Feature.MOUSE in brand.features
     val vidaa = brand == Brand.VIDAA
     return listOf(

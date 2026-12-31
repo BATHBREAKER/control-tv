@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 private val privacy = listOf(
     "Control TV no tiene cuentas, anuncios ni estadísticas, y quien la hizo no recibe ningún dato tuyo.",
     "Tu celular habla directamente con el televisor, dentro de tu Wi-Fi. La lista de tus televisores y las claves para conectarse se guardan solo en este celular. Se borran con «Olvidar» o al desinstalar la app.",
+    "Por Bluetooth, la app solo busca televisores cercanos cuando tocas «Agregar por Bluetooth». En Android 11 y anteriores el sistema exige para eso el permiso de ubicación; la app no lee ni guarda dónde estás.",
     "El micrófono se usa solo mientras dictas o le hablas al televisor. Cuando le hablas al televisor, tu voz va directo a él y la procesa la app que te está escuchando (por ejemplo, YouTube) o su asistente (por lo general, el de Google), según su propia política. Al dictar, el servicio de voz de tu celular (por lo general, el de Google) convierte lo que dices en texto y puede procesarlo en internet según su propia política. La app no guarda el audio.",
 )
 

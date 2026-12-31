@@ -17,6 +17,8 @@ enum class Brand(val label: String, val features: Set<Feature>) {
     SAMSUNG("Samsung", emptySet()),
     VIDAA("VIDAA", emptySet()),
     INFRARED("Infrarrojo", emptySet()),
+    /** El celular se hace pasar por un control Bluetooth: sirve con cualquier televisor que acepte uno. */
+    BLUETOOTH("Bluetooth", setOf(Feature.MOUSE, Feature.DELETE)),
 }
 
 enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }
