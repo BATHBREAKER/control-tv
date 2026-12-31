@@ -4,6 +4,10 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+import kotlin.io.path.createTempDirectory
 
 class IrHuntTest {
     private val book = File("../app/src/main/assets/ir-codes.bin").inputStream().use(IrBook::read)
@@ -126,6 +130,31 @@ class IrHuntTest {
         val tried = HashSet<String>()
         repeat(2) { assertThrows(IrHunt.ServiceKey::class.java) { hunt(tv).complete(volume, mutableMapOf(), tried) } }
         assertEquals(2, tv.sent.toSet().size)
+    }
+
+    /** Líneas de un Blaupunkt 32TBKGHD: no anuncia estas teclas, pero sí las cumple. */
+    @Test fun hearsTheVolumeKeysThatTheTvKeepsToItself() {
+        fun line(dir: String) = "12-31 00:24:56:571 adjustSuggestedStreamVolume(sugg:USE_DEFAULT_STREAM_TYPE dir:$dir flags:0x1005) from android/WindowManager uid:1000\r"
+        assertEquals(listOf(115, 114, 113, null), listOf("ADJUST_RAISE", "ADJUST_LOWER", "ADJUST_TOGGLE_MUTE", "ADJUST_SAME").map { AdbEar.volume(line(it)) })
+        assertNull(AdbEar.volume(""))
+    }
+
+    @Test fun joinsBothWaysOfListening() {
+        val folder = createTempDirectory("tele").toFile()
+        File(folder, "conocido").writeText("")
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            thread(isDaemon = true) { runCatching { FakeTv.adb(server.accept(), folder) } }
+            val adb = Adb.connect("127.0.0.1", Identity.loadOrCreate(createTempDirectory("adb").toFile()), "prueba", port = server.localPort)
+            AdbEar(adb).use { ear ->
+                val keys = File(folder, "teclas")
+                val volume = File(folder, "volumen")
+                assertNull(ear.next(300))
+                volume.appendText("12-31 00:24:49:165 adjustSuggestedStreamVolume(sugg:X dir:ADJUST_TOGGLE_MUTE flags:0x1005) from a\r\n")
+                assertEquals("MUTE", ear.next(3000)?.button)
+                keys.appendText("/dev/input/event0: 0001 00cc 00000001\r\n")
+                assertEquals("MENU", ear.next(3000)?.button)
+            }
+        }
     }
 
     @Test fun readsWhatTheTvSays() {

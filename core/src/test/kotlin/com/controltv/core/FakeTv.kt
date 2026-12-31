@@ -72,13 +72,20 @@ object FakeTv {
         }
     }
 
-    private fun adb(socket: Socket, folder: File) {
+    internal fun adb(socket: Socket, folder: File) {
         val input = java.io.DataInputStream(socket.getInputStream())
         fun word(text: String) = java.nio.ByteBuffer.wrap(text.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
         fun send(command: String, a: Int, b: Int, data: ByteArray = ByteArray(0)) = socket.getOutputStream().write(
             java.nio.ByteBuffer.allocate(24 + data.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(word(command)).putInt(a).putInt(b).putInt(data.size)
                 .putInt(data.sumOf { it.toInt() and 0xff }).putInt(word(command).inv()).put(data).array(),
         )
+        fun tail(file: File, id: Int) {
+            file.writeText("")
+            thread {
+                var at = 0
+                runCatching { while (!socket.isClosed) { val all = file.readBytes(); if (all.size > at) { send("WRTE", id, id, all.copyOfRange(at, all.size)); at = all.size }; Thread.sleep(20) } }
+            }
+        }
         while (true) {
             val head = java.nio.ByteBuffer.wrap(ByteArray(24).also(input::readFully)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             val from = head.getInt(4)
@@ -98,11 +105,9 @@ object FakeTv {
                     // Los nombres de las teclas y, después, las teclas que se escriban en `<carpeta>/teclas`, con el formato de getevent.
                     if (service.startsWith("shell:getevent -i")) { send("WRTE", from, from, "  name:     \"IR_KTCIR\"\n".toByteArray()); send("CLSE", from, from) }
                     if (service.startsWith("shell:cat")) { send("WRTE", from, from, "key 115 VOLUME_UP\n".toByteArray()); send("CLSE", from, from) }
-                    if (service == "shell:getevent\u0000") thread {
-                        val keys = File(folder, "teclas").also { it.writeText("") }
-                        var at = 0
-                        runCatching { while (!socket.isClosed) { val all = keys.readBytes(); if (all.size > at) { send("WRTE", from, from, all.copyOfRange(at, all.size)); at = all.size }; Thread.sleep(20) } }
-                    }
+                    if (service == "shell:getevent\u0000") tail(File(folder, "teclas"), from)
+                    // Lo mismo con el historial del volumen, en `<carpeta>/volumen`.
+                    if (service.startsWith("shell:last()")) tail(File(folder, "volumen"), from)
                     if (service.startsWith("shell:wc")) { send("WRTE", from, from, "0".toByteArray()); send("CLSE", from, from) }
                     if (service.startsWith("localabstract:")) send("WRTE", from, from, ByteArray(1))
                 }

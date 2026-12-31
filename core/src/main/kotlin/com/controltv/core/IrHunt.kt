@@ -31,24 +31,28 @@ class AdbEar(private val adb: Adb) : IrEar {
             val extra = name?.let { extras(adb.shell("cat /vendor/etc/$it.xml 2>/dev/null")) }.orEmpty()
             labels = layout + extra
             events = adb.open("shell:getevent")
+            follow(adb.open("shell:$VOLUME_WATCH"), ::volume)
         } catch (e: Exception) {
             adb.close()
             throw e
         }
-        thread(name = "tv-oido", isDaemon = true) {
-            var rest = ""
-            try {
-                while (true) {
-                    val block = events.read(Long.MAX_VALUE) ?: break
-                    val lines = (rest + block.toString(Charsets.UTF_8)).split('\n')
-                    rest = lines.last()
-                    lines.dropLast(1).mapNotNull(::key).forEach { heard += Heard(buttonFor(it), it, labels[it]) }
-                }
-            } catch (_: Exception) {
-                // Se cortó: lo avisa next().
+        follow(events, ::key) { close() }
+    }
+
+    /** Anota las teclas que van saliendo por [stream]. */
+    private fun follow(stream: Adb.Stream, read: (String) -> Int?, ended: () -> Unit = {}) = thread(name = "tv-oido", isDaemon = true) {
+        var rest = ""
+        try {
+            while (true) {
+                val block = stream.read(Long.MAX_VALUE) ?: break
+                val lines = (rest + block.toString(Charsets.UTF_8)).split('\n')
+                rest = lines.last()
+                lines.dropLast(1).mapNotNull(read).forEach { heard += Heard(buttonFor(it), it, labels[it]) }
             }
-            close()
+        } catch (_: Exception) {
+            // Se cortó: lo avisa next().
         }
+        ended()
     }
 
     private fun buttonFor(code: Int) = buttons[labels[code]] ?: usual[code]
@@ -66,6 +70,21 @@ class AdbEar(private val adb: Adb) : IrEar {
             return parts[1].toIntOrNull(16)?.takeIf { parts[2].trimStart('0').isNotEmpty() }
         }
 
+        /**
+         * Hay televisores (los KTC) que atienden el volumen y el silencio por dentro, sin anunciar la tecla. Pero Android lleva un historial de
+         * quién mueve el volumen: se mira varias veces por segundo y se avisa cuando aparece algo nuevo.
+         */
+        const val VOLUME_WATCH = "last() { dumpsys audio 2>/dev/null | grep -E 'dir:ADJUST_(RAISE|LOWER|TOGGLE_MUTE)' | tail -n 1; }; " +
+            "p=\$(last); while :; do n=\$(last); [ \"\$n\" != \"\$p\" ] && echo \"\$n\"; p=\$n; sleep 0.2; done"
+
+        /** El número de Linux de la tecla que movió el volumen. */
+        fun volume(line: String): Int? = when (Regex("dir:ADJUST_(\\w+)").find(line)?.groupValues?.get(1)) {
+            "RAISE" -> 115
+            "LOWER" -> 114
+            "TOGGLE_MUTE" -> 113
+            else -> null
+        }
+
         /** «key 115 VOLUME_UP», una por línea. */
         fun layout(text: String): Map<Int, String> = text.lineSequence().mapNotNull { line ->
             val parts = line.trim().split(Regex("\\s+"))
@@ -78,6 +97,7 @@ class AdbEar(private val adb: Adb) : IrEar {
         val buttons: Map<String?, String> = mapOf(
             "DPAD_UP" to "UP", "DPAD_DOWN" to "DOWN", "DPAD_LEFT" to "LEFT", "DPAD_RIGHT" to "RIGHT", "DPAD_CENTER" to "OK", "ENTER" to "OK",
             "HOME" to "HOME", "MOVE_HOME" to "HOME", "BACK" to "BACK", "MENU" to "MENU", "TV_SETTING" to "MENU", "SETTINGS" to "MENU",
+            "NOTIFICATION" to "MENU",   // el engranaje de los controles de Google TV: abre el panel con los ajustes
             "VOLUME_UP" to "VOLUME_UP", "VOLUME_DOWN" to "VOLUME_DOWN", "VOLUME_MUTE" to "MUTE", "MUTE" to "MUTE", "POWER" to "POWER", "TV_POWER" to "POWER",
             "CHANNEL_UP" to "CHANNEL_UP", "CHANNEL_DOWN" to "CHANNEL_DOWN", "GUIDE" to "GUIDE", "TV_INPUT" to "INPUT",
             "MEDIA_PLAY_PAUSE" to "PLAY_PAUSE", "MEDIA_PLAY" to "PLAY", "MEDIA_PAUSE" to "PAUSE", "MEDIA_REWIND" to "REWIND", "MEDIA_FAST_FORWARD" to "FORWARD",
@@ -86,7 +106,7 @@ class AdbEar(private val adb: Adb) : IrEar {
 
         /** Los números que usa Linux, por si el televisor no deja leer sus nombres. */
         val usual = mapOf(
-            103 to "UP", 108 to "DOWN", 105 to "LEFT", 106 to "RIGHT", 28 to "OK", 352 to "OK", 353 to "OK", 102 to "HOME", 172 to "HOME", 158 to "BACK", 139 to "MENU",
+            103 to "UP", 108 to "DOWN", 105 to "LEFT", 106 to "RIGHT", 28 to "OK", 352 to "OK", 353 to "OK", 102 to "HOME", 172 to "HOME", 158 to "BACK", 139 to "MENU", 204 to "MENU",
             115 to "VOLUME_UP", 114 to "VOLUME_DOWN", 113 to "MUTE", 116 to "POWER", 402 to "CHANNEL_UP", 403 to "CHANNEL_DOWN", 362 to "GUIDE", 365 to "GUIDE",
             164 to "PLAY_PAUSE", 207 to "PLAY", 119 to "PAUSE", 168 to "REWIND", 208 to "FORWARD", 11 to "0",
         ) + (1..9).associate { it + 1 to "$it" }
