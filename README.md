@@ -22,7 +22,7 @@ Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones lle
 - Escribe o dicta desde el celular.
 - Habla por el micrófono del celular para buscar en YouTube o usar el asistente del televisor, si el televisor lo admite.
 - Abre YouTube, Netflix, Prime Video y Disney+.
-- Maneja televisores sin Wi-Fi por infrarrojo, si el celular tiene emisor. Trae códigos de 633 marcas, ayuda a encontrar el correcto y permite arreglar un solo botón. Comprobado en un LG y un Riviera; en un Blaupunkt todavía no se encontró el código. Con un Android TV conectado por Wi-Fi puede buscarlo sola: el celular envía señales y el televisor avisa cuál entendió (en prueba, con un televisor simulado).
+- Maneja televisores sin Wi-Fi por infrarrojo, si el celular tiene emisor. Trae códigos de 633 marcas, ayuda a encontrar el correcto y permite arreglar un solo botón. Comprobado en un LG y un Riviera y, a medias por ahora, en un Blaupunkt cuyo código encontró la propia app. Con un Android TV conectado por Wi-Fi puede buscarlo sola: el celular envía señales y el televisor avisa cuál entendió.
 - Maneja televisores sin Wi-Fi por Bluetooth: el celular se empareja como si fuera el control. Necesita Android 9 o superior y que el celular lo permita. En prueba: todavía no se ha comprobado con un televisor real.
 - Trae su manual, con cada gesto animado.
 

@@ -104,13 +104,15 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [ ] Probarlo en el Blaupunkt 32TBKGHD y anotar si hay que aceptar algo en la tele
 - [ ] Ver si enciende el televisor apagado
 - [x] Búsqueda infrarroja automática (1.8.0): el celular envía y el televisor confirma por Wi-Fi, con el mismo permiso del mouse. Prueba 4.182 señales en unos 10 minutos, incluidas las 256 direcciones NEC de 8 bits; la búsqueda larga cubre las de 16 bits en unas horas (televisor simulado)
-- [ ] Correrla en el Blaupunkt 32TBKGHD y, si aparece, agregar su código al banco como KTC
+- [x] Correrla en el Blaupunkt 32TBKGHD: apareció `NECext 404 ea15` (dirección 0404), que no está en el banco. Obedece flechas, Inicio y números por infrarrojo
+- [x] 1.8.1: completar un control a medias aunque la tele se apague en la búsqueda, y compartirlo como archivo `.ir`
+- [ ] Completar sus botones y agregar el control al banco como KTC y Blaupunkt
 - [x] ADB: un comando que contestaba y cerraba al instante se tomaba como fallo
 
 ### Siguiente, en este orden
 1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Su control original está dañado: no sirve para copiarlo. El televisor (modelo 32TBKGHD, placa KTC, procesador RTD2841A) recibe por `IR_KTCIR`; su tabla de señales está en el núcleo y no se puede leer sin ser administrador, pero sí se ve en vivo cada tecla que reconoce. Con eso trabaja la búsqueda automática.
 2. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
-3. **Compartir un control encontrado.** Guardar el control que ya funciona como archivo `.ir`, para pasarlo a otro celular sin repetir la búsqueda.
+3. **Compartir un control encontrado.** Hecho en la 1.8.1.
 4. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
 5. **Números y apps** en «Arreglar un botón».
 6. **Antes de Google Play:** revisar el origen de los códigos infrarrojos (`docs/LICENCIAS.md`) y actualizar ficha y capturas.

@@ -145,6 +145,7 @@ private val infraredTopics = listOf(
         "**No obedece:** acércate y apunta a la parte de abajo del televisor. Quita la funda si tapa el borde del celular.",
         "**Falla solo un botón:** toca «Arreglar un botón», aquí en Ayuda. Los demás no cambian.",
         "**Falta un botón:** búscalo también en «Arreglar un botón».",
+        "**Tienes otro celular:** toca «Compartir este control», envíate el archivo y ábrelo allá con «Abrir un archivo .ir». No hay que buscar de nuevo.",
         "**Responden dos televisores:** son de la misma marca. Apunta más de cerca o tapa el sensor de uno.",
     )),
 )
@@ -220,7 +221,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
 }
 
 /** Manual de la app. [onSetup] abre la guía del mouse; es null si todavía no hay un televisor conectado. */
-@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onFix: (() -> Unit)? = null) {
+@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onFix: (() -> Unit)? = null, onShare: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     val topics = remember(brand) { topicsFor(brand) }
     val topic = chosen?.let(topics::getOrNull)
@@ -230,8 +231,10 @@ private fun topicsFor(brand: Brand): List<Topic> {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (topic == null) {
                 Header("Cómo funciona", "Manual", onClose)
+                if (onComplete != null) SoftButton("Buscar los botones que faltan", Icons.Outlined.AutoAwesome, onClick = onComplete)
                 if (onFix != null) SoftButton("Arreglar un botón", Icons.Outlined.Build, onClick = onFix)
                 if (onRetry != null) SoftButton("Probar otro control", Icons.Outlined.Autorenew, onClick = onRetry)
+                if (onShare != null) SoftButton("Compartir este control", Icons.Outlined.Share, onClick = onShare)
                 topics.forEachIndexed { i, it -> TopicRow(it) { chosen = i } }
             } else {
                 Header(topic.title, topic.detail) { chosen = null }

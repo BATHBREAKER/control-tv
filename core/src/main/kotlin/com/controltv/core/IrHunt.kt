@@ -97,13 +97,13 @@ class AdbEar(private val adb: Adb) : IrEar {
  * Busca el código de un televisor sin que nadie mire la pantalla: envía señales y él mismo dice cuál entendió. [emit] vuelve cuando la señal
  * terminó de salir. [active] false detiene la búsqueda.
  */
-class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit: (IrSignal) -> Unit, private val active: () -> Boolean = { true }) {
+class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit: (IrSignal) -> Unit, private val pause: (Long) -> Unit = Thread::sleep, private val active: () -> Boolean = { true }) {
     class Hit(val signal: IrSignal, val heard: Heard)
     /** Llegó una tecla de servicio del fabricante: no se sigue probando a ciegas. */
     class ServiceKey : Exception("tecla de servicio")
 
     /** Las de los controles conocidos primero, después todas las direcciones NEC de 8 bits y al final, si se pide, las de 16. */
-    val short: List<IrSignal> by lazy { (known() + grid(0..0xFF) { a, c -> IrSignal.of("NEC", a, c) }).distinct() }
+    val short: List<IrSignal> by lazy { (SEEN.mapNotNull(IrSignal::parse) + known() + grid(0..0xFF) { a, c -> IrSignal.of("NEC", a, c) }).distinct() }
     /** Dos teclas por cada dirección de 16 bits: son horas. */
     val long: Int get() = LONG_COMMANDS.size * 0x10000
 
@@ -154,39 +154,60 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit:
     private fun quiet() { while (ear.next(QUIET_MS) != null) { if (!active()) return } }
 
     /** Los demás botones del aparato que contestó, según controles conocidos. El televisor confirma cada uno. */
-    fun known(hit: Hit, step: (Int) -> Unit = {}): Map<String, IrSignal> {
-        val alike = book.candidates(null).flatMap { it.remote.buttons.entries }.filter { it.key != "POWER" && it.value.device == hit.signal.device }.map { it.value }.distinct()
-        return listen(alike, start(hit), step)
+    fun known(hit: Hit, found: MutableMap<String, IrSignal>, tried: MutableSet<String> = HashSet(), step: () -> Unit = {}) {
+        listen(book.candidates(null).flatMap { it.remote.buttons.entries }.filter { it.key != "POWER" && it.value.device == hit.signal.device }.map { it.value }.distinct(), found, tried, step)
     }
 
     /**
      * Prueba a ciegas las órdenes que faltan, de las más comunes a las menos, hasta tener los botones principales. Lanza [ServiceKey] si llega una
-     * del fabricante. [found] se va llenando: lo encontrado sirve aunque se corte.
+     * del fabricante. Lo encontrado queda en [found] y lo ya enviado en [tried]: si se corta, se sigue desde ahí. true si no quedó nada por probar.
      */
-    fun complete(hit: Hit, found: MutableMap<String, IrSignal>, step: (Int) -> Unit = {}) {
+    fun complete(like: IrSignal, found: MutableMap<String, IrSignal>, tried: MutableSet<String>, step: () -> Unit = {}): Boolean {
         val common = book.candidates(null).flatMap { it.remote.buttons.values }.filter { it.text.startsWith("NEC") }.groupingBy { command(it) }.eachCount()
-        val order = (0..0xFF).sortedByDescending { common[it] ?: 0 }.mapNotNull { with(hit.signal, it) }
-        listen(order, found, step, blind = true)
+        return listen((0..0xFF).sortedByDescending { common[it] ?: 0 }.mapNotNull { with(like, it) }, found, tried, step)
     }
 
     fun start(hit: Hit): MutableMap<String, IrSignal> = LinkedHashMap<String, IrSignal>().also { map -> hit.heard.button?.let { map[it] = hit.signal } }
 
-    private fun listen(signals: List<IrSignal>, found: MutableMap<String, IrSignal>, step: (Int) -> Unit, blind: Boolean = false): MutableMap<String, IrSignal> {
-        val tried = found.values.toSet()
-        for ((i, signal) in signals.filter { it !in tried }.withIndex()) {
-            if (!active() || found.keys.containsAll(ENOUGH)) break
-            step(i)
+    private fun listen(signals: List<IrSignal>, found: MutableMap<String, IrSignal>, tried: MutableSet<String>, step: () -> Unit): Boolean {
+        var before: IrSignal? = null
+        val mine = found.values.toSet()
+        for (signal in signals) {
+            if (signal in mine || signal.text in tried) continue
+            if (!active() || found.keys.containsAll(ENOUGH)) return false
+            step()
             emit(signal)
-            val heard = ear.next(ANSWER_MS) ?: continue
-            quiet()
-            if (blind && (heard.code in SERVICE || heard.label.orEmpty().startsWith("FACTORY"))) throw ServiceKey()
-            heard.button?.let { found.putIfAbsent(it, signal) }
-            if (heard.button == "POWER") emit(signal)   // que la tele no se quede apagada a mitad de la búsqueda
+            tried += signal.text   // antes de escuchar: si corta la conexión, no se repite
+            val heard = ear.next(ANSWER_MS)
+            if (heard != null) learn(signal, before, heard, found)
+            before = signal
         }
-        return found
+        return true
+    }
+
+    private fun learn(signal: IrSignal, before: IrSignal?, heard: Heard, found: MutableMap<String, IrSignal>) {
+        if (heard.code in SERVICE || heard.label.orEmpty().startsWith("FACTORY")) throw ServiceKey()
+        val button = heard.button ?: return quiet()
+        if (button == "POWER") {
+            // Al apagarse la tele puede cortar el Wi-Fi: se anota ya y se vuelve a encender aunque no conteste.
+            found.putIfAbsent(button, signal)
+            pause(POWER_MS)
+            emit(signal)
+            pause(POWER_MS)
+            return quiet()
+        }
+        // Una respuesta atrasada puede ser de la señal anterior: se repite para saber de cuál fue.
+        for (one in listOfNotNull(signal, before)) {
+            quiet()
+            emit(one)
+            if (ear.next(ANSWER_MS)?.code == heard.code) { found.putIfAbsent(button, one); break }
+        }
+        quiet()
     }
 
     companion object {
+        /** Las que ya contestó un televisor real y no están en el banco. La primera: Blaupunkt 32TBKGHD, hecho por KTC. */
+        private val SEEN = listOf("NECext 404 ea15")
         /** Teclas que no apagan, no borran ni cambian ajustes. */
         private val SAFE = listOf("VOLUME_UP", "VOLUME_DOWN", "MUTE", "UP", "DOWN", "LEFT", "RIGHT")
         /** Con estos ocho números, en esas mismas teclas, se acierta en 434 de 450 controles NEC conocidos. */
@@ -197,7 +218,8 @@ class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit:
         /** KEY_MACRO1 en adelante: los KTC las usan para las pruebas de fábrica. */
         private val SERVICE = 0x290..0x2af
         private const val RECENT = 12
-        private const val ANSWER_MS = 450L
+        private const val ANSWER_MS = 600L
+        private const val POWER_MS = 2500L
         private const val QUIET_MS = 250L
 
         private fun command(signal: IrSignal) = (signal.text.substringAfterLast(' ').toLong(16) and 0xFF).toInt()

@@ -57,6 +57,7 @@ import com.controltv.core.Brand
 import com.controltv.core.Feature
 import com.controltv.core.IrRemote
 import com.controltv.core.HidTv
+import com.controltv.core.IrHunt
 import com.controltv.core.Key
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -80,6 +81,9 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
     val infrared = screen.tv.brand == Brand.INFRARED
     val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else if (screen.tv.brand == Brand.BLUETOOTH) HidTv.available else null }
     val tabs = Tab.entries.filter { !infrared || (it != Tab.TYPE && (it != Tab.TOUCH || arrows.all { a -> a.name in buttons.orEmpty() })) }
+    // El mismo televisor por Wi-Fi puede decir qué señal es cada botón que falta.
+    val ear = ui.saved.filter { it.brand == Brand.ANDROID }.let { all -> all.find { screen.tv.name.startsWith(it.name) } ?: all.firstOrNull() }
+        ?.takeIf { infrared && !buttons.orEmpty().containsAll(IrHunt.ENOUGH) }
     if (tab !in tabs) tab = Tab.REMOTE
     BackHandler { if (tab != Tab.REMOTE) tab = Tab.REMOTE else model.showTvs() }
     Column(Modifier.fillMaxSize()) {
@@ -107,7 +111,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
                 Tab.REMOTE -> RemotePad(ui, screen.tv.brand, model)
                 Tab.TOUCH -> TouchTab(ui, screen.tv.brand, model) { setup = true }
                 Tab.TYPE -> TypeTab(ui, screen.tv.brand, model) { setup = true }
-                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand, onRetry = if (infrared) ({ model.ir.start(screen.tv.pin.ifEmpty { null }, screen.tv) }) else null, onFix = if (infrared) ({ model.irFix.start(screen.tv) }) else null)
+                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand, onRetry = if (infrared) ({ model.ir.start(screen.tv.pin.ifEmpty { null }, screen.tv) }) else null, onFix = if (infrared) ({ model.irFix.start(screen.tv) }) else null, onShare = if (infrared) ({ model.shareRemote(screen.tv) }) else null, onComplete = ear?.let { { model.hunt.extend(screen.tv, it) } })
             }
         } }
         HorizontalDivider(color = Silver)

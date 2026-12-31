@@ -11,6 +11,20 @@ class IrRemote(val buttons: Map<String, IrSignal>) {
     fun with(button: String, signal: IrSignal) = IrRemote(buttons + (button to signal))
     fun save() = buttons.entries.joinToString(";") { "${it.key}=${it.value}" }
 
+    /** Como archivo `.ir` de Flipper Zero, para pasarlo a otro celular. Se vuelve a leer con [fromFile]. */
+    fun toFile(): String = buildString {
+        append("Filetype: IR signals file\nVersion: 1\n")
+        for ((name, signal) in buttons) {
+            val parts = signal.text.split(' ')
+            append("#\nname: ${name.lowercase()}\n")
+            if (parts[0] == "RAW") append("type: raw\nfrequency: ${parts[1]}\nduty_cycle: 0.330000\ndata: ${parts.drop(2).joinToString(" ")}\n")
+            else append("type: parsed\nprotocol: ${parts[0]}\naddress: ${bytes(parts[1])}\ncommand: ${bytes(parts[2])}\n")
+        }
+    }
+
+    /** «404» es 04 04 00 00: cuatro bytes, el menor primero. */
+    private fun bytes(number: String) = number.uppercase().padStart(8, '0').chunked(2).reversed().joinToString(" ")
+
     companion object {
         fun load(text: String) = IrRemote(
             text.split(';').mapNotNull { part -> IrSignal.parse(part.substringAfter('='))?.let { part.substringBefore('=') to it } }.toMap(),

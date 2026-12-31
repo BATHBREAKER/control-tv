@@ -30,11 +30,14 @@ class HuntFlow(
 ) {
     private var job: Job? = null
     @Volatile private var ear: IrEar? = null
-    private var hit: IrHunt.Hit? = null
     /** Cortes seguidos de la conexión. */
     private var cuts = 0
     /** Lo encontrado hasta ahora; se conserva aunque se corte a la mitad. */
     private var found: MutableMap<String, IrSignal> = LinkedHashMap()
+    /** Órdenes que ya se enviaron al buscar botones. */
+    private var tried: MutableSet<String> = HashSet()
+    /** Una señal del control: las demás se arman cambiándole la orden. */
+    private var like: IrSignal? = null
 
     private val progress = context.getSharedPreferences("infrarrojo", Context.MODE_PRIVATE)
     private val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -45,9 +48,19 @@ class HuntFlow(
 
     fun open(tv: Tv) {
         stop()
-        hit = null
+        like = null
         found = LinkedHashMap()
+        tried = HashSet()
         state.update { it.copy(searching = false, screen = Screen.IrHunt(tv, resume = progress.getInt(mark(tv, false), 0), resumeLong = progress.getInt(mark(tv, true), 0))) }
+    }
+
+    /** Completa un control ya guardado; [ear] es el mismo televisor, conectado por Wi-Fi. */
+    fun extend(remote: Tv, ear: Tv) {
+        stop()
+        found = LinkedHashMap(IrRemote.load(remote.credentials?.secret.orEmpty()).buttons)
+        like = found.values.filter { it.device != null }.groupBy { it.device }.maxByOrNull { it.value.size }?.value?.first() ?: return
+        tried = HashSet()
+        state.update { it.copy(searching = false, screen = Screen.IrHunt(ear, HuntStep.FOUND, code = like!!.text, buttons = found.keys.toSet(), replacing = remote)) }
     }
 
     /** [long]: también las direcciones de 16 bits, que toman horas. */
@@ -65,11 +78,12 @@ class HuntFlow(
             if (active()) { saved.putInt(mark(tv, long), 0).apply(); change { it.copy(step = HuntStep.NOTHING, resume = 0, resumeLong = 0) } }
             return@run
         }
-        hit = got
+        like = got.signal
         found = hunt.start(got)
+        tried = HashSet()
         saved.putInt(mark(tv, long), 0).apply()
         change { it.copy(step = HuntStep.LEARNING, code = got.signal.text) }
-        found = LinkedHashMap(found + hunt.known(got))
+        hunt.known(got, found, tried)
         show()
     }
 
@@ -79,14 +93,15 @@ class HuntFlow(
     private fun finish() = run { _, hunt, _ ->
         change { it.copy(step = HuntStep.LEARNING) }
         try {
-            hunt.complete(hit ?: return@run, found) { change { s -> s.copy(buttons = found.keys.toSet()) } }
+            // Si se probaron todas y faltan, la próxima vez se repiten: alguna pudo no llegar.
+            if (hunt.complete(like ?: return@run, found, tried) { cuts = 0; change { s -> s.copy(buttons = found.keys.toSet(), index = tried.size) } }) tried = HashSet()
         } catch (_: IrHunt.ServiceKey) {
-            change { it.copy(error = "Paré porque llegó una tecla de servicio del fabricante. Lo encontrado hasta aquí sirve.") }
+            change { it.copy(error = "Paré porque llegó una tecla de servicio del fabricante. Mira si cambió algo en la tele. Puedes guardar así o seguir con las que faltan: esa no se repite.") }
         }
-        show(completed = true)
+        show()
     }
 
-    private fun show(completed: Boolean = false) = change { it.copy(step = HuntStep.FOUND, buttons = found.keys.toSet(), completed = completed) }
+    private fun show() = change { it.copy(step = HuntStep.FOUND, buttons = found.keys.toSet(), left = tried.size) }
 
     private fun run(work: suspend (Tv, IrHunt, () -> Boolean) -> Unit) {
         val tv = screen?.tv ?: return
@@ -101,21 +116,21 @@ class HuntFlow(
                     mine = AdbEar(adb)
                     ear = mine
                     ensureActive()
-                    work(tv, IrHunt(infrared.book, mine!!, { infrared.send(it.wave()) }) { here.isActive }) { here.isActive }
+                    work(tv, IrHunt(infrared.book, mine!!, { infrared.send(it.wave()) }, active = { here.isActive })) { here.isActive }
                 }
             } catch (e: Exception) {
                 ensureActive()
                 val last = screen
                 // El Wi-Fi de una casa parpadea: se vuelve a conectar y sigue sola.
-                if (hit == null && last != null && (last.step == HuntStep.SEARCHING || cuts > 0) && cuts < CUTS) {
+                if (last != null && (last.step == HuntStep.SEARCHING || last.step == HuntStep.LEARNING || cuts > 0) && cuts < CUTS) {
                     cuts++
                     change { it.copy(step = HuntStep.CONNECTING) }
                     delay(3000)
-                    return@launch go(last.long, maxOf(last.index - BACK, 0))
+                    return@launch if (like != null) finish() else go(last.long, maxOf(last.index - BACK, 0))
                 }
                 change {
                     it.copy(
-                        step = if (hit != null) HuntStep.FOUND else HuntStep.READY, buttons = found.keys.toSet(),
+                        step = if (like != null) HuntStep.FOUND else HuntStep.READY, buttons = found.keys.toSet(),
                         resume = if (last?.long == false && last.total > 0) maxOf(last.index - BACK, 0) else it.resume,
                         resumeLong = if (last?.long == true) maxOf(last.index - BACK, 0) else it.resumeLong,
                         error = when (e) {
@@ -136,6 +151,7 @@ class HuntFlow(
         if (found.isEmpty()) return
         val keys = Credentials(IrRemote(found).save(), null, false)
         stop()
+        now.replacing?.let { return onSaved(it.copy(credentials = keys)) }
         onSaved(Tv("ir-" + System.currentTimeMillis(), (now.tv.name + " infrarrojo").take(60), "", "", brand = Brand.INFRARED, credentials = keys))
     }
 
@@ -146,7 +162,7 @@ class HuntFlow(
         stop()
         if (!busy) return
         val at = maxOf(now.index - BACK, 0)
-        if (hit != null) return show()
+        if (like != null) return show()
         if (now.step == HuntStep.SEARCHING) progress.edit().putInt(mark(now.tv, now.long), at).apply()
         change { it.copy(step = HuntStep.READY, resume = if (now.long || now.step != HuntStep.SEARCHING) it.resume else at, resumeLong = if (now.long && now.step == HuntStep.SEARCHING) at else it.resumeLong) }
     }

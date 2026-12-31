@@ -43,6 +43,12 @@ class IrHuntTest {
         println("búsqueda corta: ${all.size} señales, %.1f min".format(minutes))
     }
 
+    @Test fun theBlaupunktMadeByKtcComesFirst() {
+        val tv = tv(0, "NECext 404 ea15" to heard("VOLUME_UP"))
+        assertEquals("NECext 404 ea15", IrHunt(book, tv, tv::emit).find()!!.signal.text)
+        assertTrue(tv.sent.size < 5)
+    }
+
     @Test fun anotherRemoteIsNotAHit() {
         var once = true
         val quiet = tv(0)
@@ -54,7 +60,7 @@ class IrHuntTest {
         val tv = tv(0)
         var on = true
         val steps = mutableListOf<Int>()
-        assertNull(IrHunt(book, tv, tv::emit, { on }).find(from = 10) { steps += it; if (steps.size == 3) on = false })
+        assertNull(IrHunt(book, tv, tv::emit, {}, { on }).find(from = 10) { steps += it; if (steps.size == 3) on = false })
         assertEquals(listOf(10, 11, 12), steps)
     }
 
@@ -63,35 +69,63 @@ class IrHuntTest {
         assertThrows(IOException::class.java) { IrHunt(book, tv, tv::emit).find() }
     }
 
+    private fun hunt(tv: Tv) = IrHunt(book, tv, tv::emit, {})
+    private val volume = IrSignal.parse("NEC 4 20")!!
+
     @Test fun completesTheButtonsByListening() {
-        val names = IrHunt.ENOUGH.toList()
-        val tv = Tv(names.withIndex().associate { (i, n) -> "NEC 4 ${(0x20 + i).toString(16)}" to heard(n) })
-        val hunt = IrHunt(book, tv, tv::emit)
-        val hit = IrHunt.Hit(IrSignal.parse("NEC 4 20")!!, heard(names[0]))
-        val found = hunt.start(hit)
-        hunt.complete(hit, found)
+        val names = listOf("VOLUME_UP") + (IrHunt.ENOUGH - "VOLUME_UP")
+        val tv = Tv(names.withIndex().associate { (i, n) -> "NEC 4 ${(0x20 + i).toString(16)}" to heard(n, i) })
+        val found = mutableMapOf("VOLUME_UP" to volume)
+        hunt(tv).complete(volume, found, HashSet())
         assertEquals(IrHunt.ENOUGH, found.keys)
-        assertEquals("NEC 4 25", found[names[5]]!!.text)
-        // Al encontrar el de encendido se envía dos veces: apaga y vuelve a encender.
-        assertEquals(2, tv.sent.count { it == found["POWER"]!!.text }.coerceAtLeast(if (names[0] == "POWER") 2 else 0))
+        names.forEachIndexed { i, n -> assertEquals(n, "NEC 4 ${(0x20 + i).toString(16)}", found[n]!!.text) }
+        assertEquals(2, tv.sent.count { it == found["POWER"]!!.text })   // apaga y vuelve a encender
+    }
+
+    /** La tele abre una pantalla y contesta cuando ya salió la señal siguiente. */
+    @Test fun aLateAnswerIsGivenToTheRightSignal() {
+        val order = Tv(emptyMap()).also { hunt(it).complete(volume, mutableMapOf(), HashSet()) }.sent
+        val home = order[3]
+        var asked = 0
+        val sent = mutableListOf<String>()
+        val ear = object : IrEar {
+            var waiting = false
+            override fun next(timeoutMs: Long): Heard? {
+                if (sent.lastOrNull() == home && !waiting) { waiting = true; if (asked++ == 0) return null else { waiting = false; val h = heard("HOME", 9); sent += "-"; return h } }
+                if (waiting && sent.last() == order[4]) { waiting = false; sent += "-"; return heard("HOME", 9) }
+                return null
+            }
+            override fun close() {}
+        }
+        val found = mutableMapOf<String, IrSignal>()
+        IrHunt(book, ear, { sent += it.text }, {}).complete(volume, found, HashSet())
+        assertEquals(home, found["HOME"]?.text)
+    }
+
+    @Test fun turningOffTheTvKeepsThatButtonAndResumes() {
+        val tv = Tv(mapOf("NEC 4 2" to heard("POWER", 116), "NEC 4 c3" to heard("OK", 353)))
+        val found = mutableMapOf<String, IrSignal>()
+        val tried = HashSet<String>()
+        val dying = object : IrEar by tv { override fun next(timeoutMs: Long): Heard? = if ("POWER" in found) throw IOException() else tv.next(timeoutMs) }
+        assertThrows(IOException::class.java) { IrHunt(book, dying, tv::emit, {}).complete(volume, found, tried) }
+        assertEquals("NEC 4 2", found["POWER"]?.text)
+        assertTrue(hunt(tv).complete(volume, found, tried))
+        assertEquals("NEC 4 c3", found["OK"]?.text)
+        assertEquals(2, tv.sent.count { it == "NEC 4 2" })
     }
 
     @Test fun extendedCommandsKeepTheirCheck() {
-        val tv = Tv(mapOf("NECext 7f00 e41b" to heard("MUTE")))
-        val hunt = IrHunt(book, tv, tv::emit)
-        val hit = IrHunt.Hit(IrSignal.parse("NECext 7f00 ea15")!!, heard("VOLUME_UP"))
-        val found = hunt.start(hit).also { hunt.complete(hit, it) }
-        assertEquals("NECext 7f00 e41b", found["MUTE"]?.text)
+        val tv = Tv(mapOf("NECext 404 e41b" to heard("MUTE")))
+        val found = mutableMapOf<String, IrSignal>()
+        hunt(tv).complete(IrSignal.parse("NECext 404 ea15")!!, found, HashSet())
+        assertEquals("NECext 404 e41b", found["MUTE"]?.text)
     }
 
-    @Test fun aServiceKeyStopsTheBlindSearch() {
+    @Test fun aServiceKeyStopsAndIsNotRepeated() {
         val tv = Tv((0..255).associate { "NEC 4 ${it.toString(16)}" to Heard(null, 656, "FACTORY_REST1") })
-        val hunt = IrHunt(book, tv, tv::emit)
-        val hit = IrHunt.Hit(IrSignal.parse("NEC 4 2")!!, heard("VOLUME_UP"))
-        val found = hunt.start(hit)
-        assertThrows(IrHunt.ServiceKey::class.java) { hunt.complete(hit, found) }
-        assertEquals(1, tv.sent.size)
-        assertEquals(setOf("VOLUME_UP"), found.keys)
+        val tried = HashSet<String>()
+        repeat(2) { assertThrows(IrHunt.ServiceKey::class.java) { hunt(tv).complete(volume, mutableMapOf(), tried) } }
+        assertEquals(2, tv.sent.toSet().size)
     }
 
     @Test fun readsWhatTheTvSays() {

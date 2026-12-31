@@ -2,6 +2,9 @@ package com.controltv.app
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -91,10 +94,10 @@ sealed interface Screen {
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
         val untried: Int = 0, val resume: Int = 0,
     ) : Screen
-    /** [tv]: el Android TV que confirma. [long]: la búsqueda de horas. [resume] y [resumeLong]: por dónde seguir. [completed]: ya se buscaron los botones que faltaban. */
+    /** [tv]: el Android TV que confirma. [long]: la búsqueda de horas. [resume] y [resumeLong]: por dónde seguir. [left]: órdenes ya enviadas al buscar botones; con más de 0 se puede seguir. [replacing]: el control guardado que se está completando. */
     data class IrHunt(
         val tv: Tv, val step: HuntStep = HuntStep.READY, val index: Int = 0, val total: Int = 0, val long: Boolean = false, val resume: Int = 0, val resumeLong: Int = 0,
-        val code: String = "", val buttons: Set<String> = emptySet(), val completed: Boolean = false, val error: String? = null,
+        val code: String = "", val buttons: Set<String> = emptySet(), val left: Int = 0, val replacing: Tv? = null, val error: String? = null,
     ) : Screen
     /** [name]: el televisor con el que se está emparejando. [location]: este Android pide la Ubicación encendida para buscar. */
     data class Bluetooth(val step: BtStep, val found: List<BtDevice> = emptyList(), val name: String? = null, val error: String? = null, val location: Boolean = false) : Screen
@@ -236,6 +239,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         store(tv)
         state.update { it.copy(searching = false, screen = Screen.Control(tv, Link.CONNECTING)) }
         link(tv)
+    }
+
+    /** Pasa el control infrarrojo a otro celular o persona como archivo. Solo lleva los códigos de los botones. */
+    fun shareRemote(tv: Tv) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            runCatching {
+                val file = withContext(io) {
+                    val folder = File(app.cacheDir, "compartir").apply { deleteRecursively(); mkdirs() }
+                    File(folder, tv.name.replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').ifEmpty { "control" } + ".ir").apply { writeText(IrRemote.load(tv.credentials?.secret.orEmpty()).toFile()) }
+                }
+                val link = FileProvider.getUriForFile(app, "${app.packageName}.archivos", file)
+                val send = Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM, link).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                send.clipData = ClipData.newRawUri(file.name, link)
+                app.startActivity(Intent.createChooser(send, "Compartir este control").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onFailure { notify("No se pudo compartir el control.") }
+        }
     }
 
     fun forget(tv: Tv) {

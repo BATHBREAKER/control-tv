@@ -11,6 +11,13 @@ class IrTest {
     /** Lee los bits de una señal que distingue por el silencio, el primero a la izquierda. */
     private fun bits(wave: Wave, short: Int) = wave.times.drop(2).dropLast(2).chunked(2).joinToString("") { if (it[1] > short * 3 / 2) "1" else "0" }
 
+    @Test fun aSharedRemoteReadsBackTheSame() {
+        val names = Key.entries.map { it.name }.filter { it !in setOf("ENTER", "DELETE", "SEARCH") } + ('0'..'9').map { "$it" } + StreamApp.entries.map { it.name } + listOf("PLAY", "PAUSE")
+        val remote = IrRemote(names.withIndex().associate { (i, name) -> name to IrSignal.of("NECext", 0x404, (i or ((i.inv() and 0xFF) shl 8)).toLong())!! } + ("OK" to IrSignal.raw(38000, listOf(9000, 4500, 560, 560, 560, 1690))!!))
+        assertEquals(remote.buttons.toSortedMap(), IrRemote.fromFile(remote.toFile())!!.buttons.toSortedMap())
+        assertTrue(IrRemote(mapOf("MUTE" to IrSignal.parse("NECext 404 ea15")!!)).toFile().contains("address: 04 04 00 00\ncommand: 15 EA 00 00"))
+    }
+
     @Test fun nec() {
         val w = wave("NEC 4 2")
         assertEquals(38000, w.hz)
