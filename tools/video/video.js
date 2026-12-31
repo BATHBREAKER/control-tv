@@ -189,6 +189,47 @@ permiso:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const ok=t>=3.6;head(['ACEPTA DESDE'
     text('¿Permitir depuración por USB?',60,120,56,'#fff',{al:'left'});rr(60,180,48,48,8);g.strokeStyle=T;g.lineWidth=6;g.stroke();if(m){g.fillStyle=T;g.fill();g.strokeStyle='#fff';g.beginPath();g.moveTo(70,204);g.lineTo(82,217);g.lineTo(100,191);g.stroke()}
     text('Permitir siempre',130,220,44,'#fff',{f:'R',w:q?500:700,al:'left'});rr(60,300,270,100,14);g.fillStyle=q?'#fff':'rgba(255,255,255,.14)';g.fill();text('Permitir',195,367,46,q?INK:'#fff',{f:'R',w:700});text('Cancelar',470,367,46,'#8aa5a3',{f:'R',w:600})})
   const P=[[1.4,540,1903],[2.3,540,2143],[3.4,540,1903]],f=()=>{P.forEach(p=>save(()=>{g.translate(p[1],p[2]);g.scale(2,2);ripple(0,0,(t-p[0])/.45)}));move(t,P)};phone('permiso',f);lupa('permiso',140,1535,800,735,985,at(t,.3,.3),f)}},
+// Anuncios por función
+flechas:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.07);const n=min(24,Math.floor(max(0,t-.3)/.115));head(['¿TODO ESTO','PARA ELEGIR ALGO?'],t,.1,'#fff',200,146)
+  save(()=>{g.translate(0,110);tv(()=>homeUI([0,1,2,3,7,6,5,4][n%8]))})
+  save(()=>{const k=1+.12*(1-at(t,.3+n*.115,.1));g.translate(540,1420);g.scale(k,k);text(n,0,0,430,'#5AD6CE')});text('toques con el control de siempre',540,1540,56,'#BFEFEA',{f:'R',w:600})}},
+roto:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.07);head(['¿SE DAÑÓ','EL CONTROL?'],t,.1,'#fff',330,208)
+  const c=at(t,.7,.25),q=c?sin(t*60)*7*(1-at(t,.7,.5)):0;save(()=>{g.translate(540+q,1130);g.rotate(-.12)
+    ;[-1,1].forEach(l=>save(()=>{g.translate(0,l*out(c)*44);g.rotate(l*out(c)*.09);g.beginPath();if(l<0){g.moveTo(-500,-600);g.lineTo(500,-600);g.lineTo(500,-40);g.lineTo(70,20);g.lineTo(-20,-50);g.lineTo(-90,30);g.lineTo(-500,-30)}else{g.moveTo(-500,600);g.lineTo(500,600);g.lineTo(500,-40);g.lineTo(70,20);g.lineTo(-20,-50);g.lineTo(-90,30);g.lineTo(-500,-30)}g.closePath();g.clip()
+      rr(-150,-430,300,860,80);g.fillStyle='#5AD6CE';g.fill();g.beginPath();g.arc(0,-190,98,0,7);g.fillStyle='#0B6E6E';g.fill();g.beginPath();g.arc(0,-190,40,0,7);g.fillStyle='#BFEFEA';g.fill();g.fillStyle='#0B6E6E'
+      ;[[-75,-345],[75,-345]].forEach(([x,y])=>{g.beginPath();g.arc(x,y,28,0,7);g.fill()});for(let r=0;r<4;r++)for(let k=0;k<3;k++){g.beginPath();g.arc(-80+k*80,70+r*85,26,0,7);g.fill()}}))})
+  const m=at(t,1.7,.3);if(m)save(()=>{g.globalAlpha=m;text('No compres otro todavía.',540,1760,76,'#fff',{f:'R',w:700})})}},
+marcas:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.08);text(Math.round(633*out(at(t,.1,1))),540,640,460,'#fff');head(['MARCAS INCLUIDAS'],t,.6,'#5AD6CE',800,152)
+  ;['LG','Samsung','Riviera','Indurama','Hisense','TCL','Sony','Hyundai'].forEach((n,i)=>{const k=back(at(t,1+i*.13,.3));if(k>0)save(()=>{g.translate(290+(i%2)*500,960+(i>>1)*150);g.scale(k,k);rr(-230,-60,460,120,60);fill('#fff',.12);text(n,0,20,62,'#fff',{f:'R',w:600})})})
+  save(()=>{g.globalAlpha=at(t,2,.3);text('Por infrarrojo. Tu celular necesita emisor.',540,1650,48,'#BFEFEA',{f:'R',w:600});text('No todos los modelos responden igual.',540,1718,48,'#BFEFEA',{f:'R',w:600})})}},
+lgsamsung:{s:0,d(t){grad('#F2FFFD','#CDF1ED');lines(T,.1);head(['AHORA TAMBIÉN'],t,.1,D,300,130);
+  [['LG','Infrarrojo: comprobado','Wi-Fi: en prueba'],['SAMSUNG','Infrarrojo y Wi-Fi: en prueba','Wi-Fi: modelos desde 2016']].forEach(([n,a,b],i)=>{const k=back(at(t,.5+i*.6,.35));if(k<=0)return;save(()=>{g.translate(540,690+i*560);g.scale(k,k)
+    g.shadowColor='rgba(6,60,60,.35)';g.shadowBlur=60;g.shadowOffsetY=26;rr(-430,-240,860,470,50);g.fillStyle='#06302F';g.fill();g.shadowColor='transparent';text(n,0,20,230,'#fff');text(a,0,110,52,'#5AD6CE',{f:'R',w:700});text(b,0,176,46,'#BFEFEA',{f:'R',w:500})})})
+  save(()=>{g.globalAlpha=at(t,1.9,.3);text('¿Tienes uno? Pruébalo y cuéntanos.',540,1640,56,D,{f:'R',w:700})})}},
+sincodigo:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.07);head(['¿TU TELE NO ESTÁ','EN NINGUNA LISTA?'],t,.1,'#fff',560,148);save(()=>{const k=back(at(t,.5,.4));g.translate(540,1250+sin(t*5)*14);g.scale(k,k);text('?',0,130,560,'#5AD6CE')});if(t>1.4)head(['LA APP LA DESCIFRA'],t,1.4,'#fff',1660,148)}},
+busca:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const ok=t>=4.6,n=ok?1287:clamp(Math.floor(1287*ease((t-.5)/4.1)),1,1287);ok?head(['LA TELE AVISA','CUÁL ENTENDIÓ'],t,4.6):head(['EL CELULAR PRUEBA','MILES DE SEÑALES'],t,.1)
+  tv(()=>{if(ok)return listo('¡Esa es!',t,4.6);homeUI(0)})
+  const f=()=>{g.fillStyle='#fff';g.fillRect(140,395,900,80);text(`Buscando… señal ${n} de 4182`,154,447,44,D,{f:'R',w:600,al:'left'});g.fillStyle='#fff';g.fillRect(40,505,1000,30);rr(53,515,974,11,6);g.fillStyle=M;g.fill();rr(53,515,max(12,974*n/4182),11,6);g.fillStyle=T;g.fill()}
+  phone('busca',f,{dy:170});for(let i=0;i<4;i++){const p=(t*1.4+i/4)%1;save(()=>{g.globalAlpha=ok?0:sin(PI*p);g.strokeStyle=T;g.lineWidth=12;g.lineCap='round';g.beginPath();g.arc(540,1110,40+p*170,-PI*.7,-PI*.3);g.stroke()})}
+  lupa('busca',30,370,1020,180,1330,at(t,.3,.3),f);save(()=>{g.globalAlpha=at(t,.9,.3);rr(60,1520,960,130,60);g.fillStyle=D;g.fill();text('Con un Android TV o Google TV en tu Wi-Fi',540,1601,44,'#fff',{f:'R',w:600})})}},
+aprende:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const n=Math.round(28*out(at(t,.2,1.8)));head(['APRENDE LOS BOTONES','Y TE ARMA EL CONTROL'],t,.1,INK,180,125);tv(()=>{text(n,430,300,300,'#fff');text('botones aprendidos',430,390,60,'#5AD6CE',{f:'R',w:600})})
+  phone('ircontrol',()=>{g.fillStyle='#fff';g.fillRect(400,190,280,72);text('Mi tele',540,250,62,INK)});save(()=>{const k=back(at(t,1.6,.35));g.translate(540,1590);g.scale(k,k);rr(-440,-105,880,210,60);g.fillStyle=D;g.fill();text('Caso real: un Blaupunkt',0,-14,64,'#fff',{f:'R',w:700});text('con su control original dañado',0,54,48,'#BFEFEA',{f:'R',w:500})})}},
+noaparece:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.07);head(['¿TU TELE','NO APARECE?'],t,.1,'#fff',360,215);const y=1130
+  for(let i=1;i<4;i++){g.beginPath();g.arc(540,y,i*125,0,7);g.strokeStyle='rgba(143,227,220,.35)';g.lineWidth=5;g.stroke()}
+  save(()=>{g.translate(540,y);g.rotate(t*2.6);for(let i=0;i<24;i++){g.beginPath();g.moveTo(0,0);g.arc(0,0,375,-i*.035-.035,-i*.035);g.closePath();g.fillStyle=`rgba(90,214,206,${.5*(1-i/24)})`;g.fill()}});g.beginPath();g.arc(540,y,22,0,7);g.fillStyle='#fff';g.fill()
+  save(()=>{g.globalAlpha=at(t,1,.3);text('No adivines qué pasa.',540,1700,76,'#fff',{f:'R',w:700})})}},
+revisa:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const b=t>=2;b?head(['LA APP REVISA','TU WI-FI'],t,2):head(['TOCA «¿NO APARECE','TU TELEVISOR?»'],t,.1,INK,180,136);tv(()=>{text('?',430,350,330,'#5AD6CE')})
+  const f=()=>{if(!b)return tap(t,1.4,700,800);g.fillStyle=M;g.fillRect(652,575,330,64);text('(192.168.1.20)',654,624,40,D,{f:'R',w:600,al:'left'});[[540,672],[672,790],[790,900]].forEach(([y,z],i)=>{const a=1-at(t,2.5+i*.6,.25);if(a>0)save(()=>{g.globalAlpha=a;g.fillStyle=M;g.fillRect(62,y+6,955,z-y-8)})})}
+  phone(b?'revisa':'nolista',f);b?lupa('revisa',30,530,1020,385,1300,at(t,2.1,.3),f):lupa('nolista',30,710,1020,180,1320,at(t,.4,.3),f)}},
+causa:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const b=t>=2.4;b?head(['Y TE DICE','QUÉ HACER'],t,2.4):head(['TE EXPLICA','LA CAUSA'],t,.1);tv(()=>{const j=ease(at(t,2.8,.8)),x=215+j*110;
+    [[x,'Celular'],[860-x,'Tele']].forEach(([u,l],i)=>{const on=j>.95;g.beginPath();g.arc(u,220,mix(120,130,j),0,7);g.strokeStyle=on?'#5AD6CE':i?'#8FE3DC':'#fff';g.lineWidth=8;g.stroke();text(l,u,238,62,'#fff',{f:'R',w:700})});text(j>.95?'El mismo Wi-Fi':'Dos redes distintas',430,430,62,j>.95?'#5AD6CE':'#fff',{f:'R',w:600})})
+  phone('causa');lupa('causa',14,930,1052,190,1220,at(t,.4,.3));lupa('causa',36,1455,1008,190,1500,at(t,2.5,.3))}},
+honesta:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.08);head(['NO HACE MAGIA.'],t,.1,'#fff',840,164);head(['HACE LO POSIBLE.'],t,.9,'#5AD6CE',1020,158);save(()=>{g.globalAlpha=at(t,1.6,.3);text('Y si algo no se puede, te lo dice.',540,1210,60,'#BFEFEA',{f:'R',w:600})})}},
+descarga:{s:0,d(t){grad('#FFFFFF','#B4E9E3');lines(T,.12);const a=t-LAND;save(()=>{g.translate(540,560);g.scale(2.9,2.9);g.translate(-110,-110);medal();player(t)})
+  if(a>0)for(let i=0;i<26;i++){const q=i*2.4,r=out(a/1.2)*(330+i*37%300);save(()=>{g.globalAlpha=clamp(1.7-a);g.translate(540+cos(q)*r,560+sin(q)*r+a*a*120);g.rotate(q+a*5);g.fillStyle=[T,D,'#8FE3DC','#fff'][i%4];g.fillRect(-13,-7,26,14)})}
+  head(['CONTROL TV'],t,.5,INK,1130,250);save(()=>{g.globalAlpha=at(t,1,.3);text('Gratis. Sin anuncios. Sin cuentas.',540,1230,60,D,{f:'R',w:700})})
+  save(()=>{const k=back(at(t,1.6,.35))*(1+.025*sin(t*6));g.translate(540,1400);g.scale(k,k);rr(-400,-85,800,170,85);g.fillStyle=T;g.fill();text('Descárgala en GitHub',0,24,68,'#06302F',{f:'R',w:700})})
+  save(()=>{g.globalAlpha=at(t,2,.3);text('github.com/BATHBREAKER/control-tv',540,1570,51,INK,{f:'R',w:700});text('Para celulares con Android 8 o superior',540,1650,42,D,{f:'R',w:500})})}},
 final:{s:25.5,d(t){const u=t-25.7;grad('#FFFFFF','#B4E9E3');lines(T,.12);const a=u-LAND
   if(a>0)for(let i=0;i<22;i++){const p=(a*.33+i*.137)%1,al=clamp(a*1.5)*sin(PI*p);save(()=>{g.globalAlpha=al*.7;heart(70+(i*197)%950+sin(t*1.5+i)*26,1880-p*1800,26+(i*13)%34,i%3?T:'#8FE3DC',sin(t+i)*.3)})}
   if(u>0){save(()=>{g.translate(330,880);g.scale(3.5,3.5);g.translate(-110,-110);player(u,D,-190)})
@@ -204,4 +245,4 @@ function draw(t){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;let i=S.length-1;wh
 const q=new URLSearchParams(location.search)
 window.ready=(async()=>{const J=await(await fetch('videos.json')).json(),v=J.videos[q.get('v')||'anuncio'];let en=0,n=0
   S=v.lista.map(k=>{const e={...E[k],en,titular:v.titulares?.[k],n:v.numeros&&!['titulo','irtitulo','irnada','final'].includes(k)?++n:0};en+=J.escenas[k].dur;return e})
-  await Promise.all([...['control','espera','hablando','apps','tactil','teclado','lista','codigo','ayuda','gestos',...['irlista','irmarcas','irprueba','irauto','irresp','irlisto','ircontrol','irayuda','irbotones','irok','permiso'],...[1,2,3,4,5,6,7].map(i=>'guia'+i)].map(load),document.fonts.load('900 50px S'),document.fonts.load('600 50px R')]);draw(+q.get('t')||0);return true})()
+  await Promise.all([...['control','espera','hablando','apps','tactil','teclado','lista','codigo','ayuda','gestos',...['irlista','irmarcas','irprueba','irauto','irresp','irlisto','ircontrol','irayuda','irbotones','irok','permiso','nolista','revisa','causa','busca'],...[1,2,3,4,5,6,7].map(i=>'guia'+i)].map(load),document.fonts.load('900 50px S'),document.fonts.load('600 50px R')]);draw(+q.get('t')||0);return true})()

@@ -13,7 +13,7 @@ Convierte tu celular Android en el control de televisores y cajas con **Android 
 
 Abre el archivo en el celular y, si Android lo pide, permite instalar apps desde el navegador. Si ya la tienes, instálala encima: no pierdes tus televisores. [Novedades y versiones anteriores](https://github.com/BATHBREAKER/control-tv/releases)
 
-**[Manual en PDF](docs/Manual-ControlTV.pdf)** · [Guía de infrarrojo](docs/Guia-Infrarrojo.pdf) · Videos: [anuncio](videos/ControlTV-anuncio.mp4), [voz](videos/ControlTV-voz.mp4), [tutorial](videos/ControlTV-tutorial.mp4), [infrarrojo](videos/ControlTV-infrarrojo.mp4)
+**[Manual en PDF](docs/Manual-ControlTV.pdf)** · [Guía de infrarrojo](docs/Guia-Infrarrojo.pdf) · Videos: [anuncio](videos/ControlTV-anuncio.mp4), [voz](videos/ControlTV-voz.mp4), [tutorial](videos/ControlTV-tutorial.mp4), [infrarrojo](videos/ControlTV-infrarrojo.mp4), [todas las funciones](videos/ControlTV-funciones.mp4)
 
 ## Por qué existe
 

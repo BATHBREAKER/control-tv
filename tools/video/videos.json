@@ -22,6 +22,18 @@
   "irarregla": {"dur": 7.5, "toque": [1.4, 3.2, 6.4], "pop": [5]},
   "irnada":   {"dur": 7, "golpe": [0.1], "pop": [1, 2.1, 3.2, 4.3]},
   "permiso":  {"dur": 5, "toque": [1.4, 2.3, 3.4], "pop": [3.6]},
+  "flechas":  {"dur": 3.5, "teclas": [0.3, 24, 0.115]},
+  "roto":     {"dur": 3, "golpe": [0.7], "pop": [1.7]},
+  "marcas":   {"dur": 4, "golpe": [0.6], "pop": [1, 1.26, 1.52, 1.78]},
+  "lgsamsung": {"dur": 4, "golpe": [0.5, 1.1], "pop": [1.9]},
+  "sincodigo": {"dur": 3, "pop": [0.5], "golpe": [1.4]},
+  "busca":    {"dur": 6.5, "teclas": [0.5, 27, 0.15], "pop": [4.6]},
+  "aprende":  {"dur": 4, "teclas": [0.3, 14, 0.12], "pop": [1.6]},
+  "noaparece": {"dur": 3, "pop": [1]},
+  "revisa":   {"dur": 5, "toque": [1.4], "pop": [2.5, 3.1, 3.7]},
+  "causa":    {"dur": 5, "pop": [0.4, 2.5, 3.6]},
+  "honesta":  {"dur": 3, "golpe": [0.1, 0.9]},
+  "descarga": {"dur": 5.5, "toque": [3], "pop": [1.6]},
   "final":    {"dur": 5.5}
  },
  "videos": {
@@ -29,6 +41,13 @@
   "voz":      {"fiesta": 3.5, "lista": ["letras", "voz", "final"]},
   "tutorial": {"fiesta": 0, "numeros": true, "lista": ["titulo", "conecta", "botones", "voz", "apps", "guia", "permiso", "mouse", "escribir", "ayuda", "final"],
    "titulares": {"botones": ["EL CÍRCULO MUEVE,", "OK ABRE"], "voz": ["TOCA EL MICRÓFONO", "DE YOUTUBE Y HABLA"], "apps": ["BAJA Y ABRE", "TUS APPS"], "mouse": ["UN DEDO MUEVE,", "UN TOQUE ABRE"]}},
-  "infrarrojo": {"fiesta": 0, "numeros": true, "lista": ["irtitulo", "irapunta", "iragrega", "irprueba", "irvuelve", "irguarda", "irarregla", "irnada", "final"]}
+  "infrarrojo": {"fiesta": 0, "numeros": true, "lista": ["irtitulo", "irapunta", "iragrega", "irprueba", "irvuelve", "irguarda", "irarregla", "irnada", "final"]},
+  "funciones":     {"fiesta": 5, "lista": ["sofa", "intro", "botones", "mouse", "escribir", "voz", "apps", "marcas", "lgsamsung", "revisa", "causa", "descarga"]},
+  "ad-mouse":      {"fiesta": 3.5, "lista": ["flechas", "mouse", "escribir", "descarga"]},
+  "ad-voz":        {"fiesta": 3.5, "lista": ["letras", "voz", "apps", "descarga"]},
+  "ad-control":    {"fiesta": 3, "lista": ["roto", "irapunta", "marcas", "irprueba", "descarga"], "titulares": {"irapunta": ["TU CELULAR PUEDE", "REEMPLAZARLO"]}},
+  "ad-lg-samsung": {"fiesta": 3, "lista": ["roto", "lgsamsung", "irapunta", "descarga"], "titulares": {"irapunta": ["TU CELULAR PUEDE", "REEMPLAZARLO"]}},
+  "ad-busqueda":   {"fiesta": 3, "lista": ["sincodigo", "busca", "aprende", "descarga"]},
+  "ad-diagnostico": {"fiesta": 3, "lista": ["noaparece", "revisa", "causa", "honesta", "descarga"]}
  }
 }
