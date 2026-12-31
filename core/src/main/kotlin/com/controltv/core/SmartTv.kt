@@ -15,6 +15,7 @@ enum class Brand(val label: String, val features: Set<Feature>) {
     ANDROID("Android TV", setOf(Feature.VOICE, Feature.DELETE)),
     LG("LG", setOf(Feature.MOUSE, Feature.DELETE)),
     SAMSUNG("Samsung", emptySet()),
+    VIDAA("VIDAA", emptySet()),
 }
 
 enum class StreamApp { YOUTUBE, NETFLIX, PRIME, DISNEY }
@@ -25,7 +26,7 @@ data class Credentials(val secret: String?, val pin: String?, val secure: Boolea
 /** Nadie aceptó el aviso en el televisor, o el televisor olvidó a este celular. */
 class NotAllowed : Exception("No se aceptó el permiso en el televisor")
 
-/** Un televisor LG o Samsung ya vinculado y conectado. */
+/** Un televisor LG, Samsung o VIDAA ya vinculado y conectado. */
 interface SmartTv : Closeable {
     val credentials: Credentials
     fun press(key: Key)
@@ -51,13 +52,17 @@ internal abstract class SmartLink(private val listener: SmartTv.Listener) : Smar
     private val closed = AtomicBoolean()
 
     /** Escucha [socket] en su propio hilo. Si el TV calla demasiado, se da por apagado. */
-    protected fun listen(socket: WebSocket, beat: Boolean = true, onMessage: (String) -> Unit) {
-        socket.timeoutMs = if (beat) SILENCE_MS else 0
+    protected fun listen(socket: WebSocket, beat: Boolean = true, onMessage: (String) -> Unit) =
+        listen({ socket.timeoutMs = it }, if (beat) socket::ping else null) { onMessage(socket.receive()) }
+
+    /** [next] espera un mensaje y lo atiende. Sin [ping] no se vigila el silencio. */
+    protected fun listen(limit: (Int) -> Unit, ping: (() -> Unit)?, next: () -> Unit) {
+        limit(if (ping != null) SILENCE_MS else 0)
         thread(name = "tv-escucha", isDaemon = true) {
-            try { while (true) onMessage(socket.receive()) } catch (e: Exception) { lost(e) }
+            try { while (true) next() } catch (e: Exception) { lost(e) }
         }
-        if (beat) thread(name = "tv-latido", isDaemon = true) {
-            try { while (!closed.get()) { socket.ping(); Thread.sleep(BEAT_MS) } } catch (e: Exception) { lost(e) }
+        if (ping != null) thread(name = "tv-latido", isDaemon = true) {
+            try { while (!closed.get()) { ping(); Thread.sleep(BEAT_MS) } } catch (e: Exception) { lost(e) }
         }
     }
 

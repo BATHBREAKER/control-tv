@@ -52,7 +52,7 @@ private val topics = listOf(
         "Abre la app y toca tu televisor en la lista.",
         "En la pantalla del televisor sale un **código de 6 letras y números**. Escríbelo en el celular.",
         "¡Listo! La próxima vez se conecta solo.",
-    ), note = "¿No aparece? Toca «Buscar de nuevo» o «Escribir la IP». Funciona con Android TV y Google TV. LG y Samsung (desde 2016) están en prueba: en vez del código, aceptas un aviso en el televisor. No funciona con Roku."),
+    ), note = "¿No aparece? Toca «Buscar de nuevo» o «Escribir la IP». Funciona con Android TV y Google TV. LG y Samsung (desde 2016) están en prueba: en vez del código, aceptas un aviso en el televisor. También en prueba, Hisense y Riviera con VIDAA: conectan sin código. No funciona con Roku."),
     Topic("Botones del control", "Flechas, volumen y películas", Icons.Outlined.SettingsRemote, listOf(
         "El **círculo** mueve la selección. **OK** abre lo que está resaltado.",
         "**Atrás** regresa y **Inicio** va a la pantalla principal del televisor.",
@@ -98,18 +98,19 @@ private val topics = listOf(
     )),
 )
 
-/** Lo que cambia en LG y Samsung; lo demás se comparte. */
+/** Lo que cambia en LG, Samsung y VIDAA; lo demás se comparte. */
 private fun topicsFor(brand: Brand): List<Topic> {
     if (brand == Brand.ANDROID) return topics
     val mouse = Feature.MOUSE in brand.features
+    val vidaa = brand == Brand.VIDAA
     return listOf(
         Topic("Conectar mi televisor", "Solo la primera vez", Icons.Outlined.Wifi, listOf(
             "Enciende el televisor y conecta el celular a la **misma red**.",
             "Abre la app y toca tu televisor en la lista.",
-            "En el televisor sale un **aviso**. Acéptalo con su control original.",
+            if (vidaa) "Se conecta solo, **sin código ni avisos**." else "En el televisor sale un **aviso**. Acéptalo con su control original.",
             "¡Listo! La próxima vez se conecta solo.",
-        ), note = if (brand == Brand.SAMSUNG) "¿Pregunta cada vez? En el televisor, busca el administrador de conexión de dispositivos y pon la notificación de acceso en «Solo la primera vez»." else null),
-        topics[1].let { Topic(it.title, it.detail, it.icon, it.steps, note = "Para encenderlo desde el celular, activa en los ajustes del televisor el encendido por Wi-Fi o por red. Si no lo tiene, enciéndelo con su control original.") },
+        ), note = if (brand == Brand.SAMSUNG) "¿Pregunta cada vez? En el televisor, busca el administrador de conexión de dispositivos y pon la notificación de acceso en «Solo la primera vez»." else if (vidaa) "Los modelos más nuevos con VIDAA piden un código que la app todavía no maneja." else null),
+        topics[1].let { Topic(it.title, it.detail, it.icon, it.steps, note = if (vidaa) "Apagado, este televisor no escucha al celular: enciéndelo con su control original." else "Para encenderlo desde el celular, activa en los ajustes del televisor el encendido por Wi-Fi o por red. Si no lo tiene, enciéndelo con su control original.") },
         topics[3].let { Topic(it.title, it.detail, it.icon, it.steps, note = "La app tiene que estar instalada en el televisor.") },
         topics[4],
         if (mouse) Topic("Mouse y Deslizar", "Gestos en movimiento", Icons.Outlined.TouchApp, listOf(
@@ -122,10 +123,10 @@ private fun topicsFor(brand: Brand): List<Topic> {
             "En el televisor, entra donde quieres **escribir**, hasta que salga su teclado.",
             "En la pestaña **Teclado**, escribe o toca el **micrófono** para dictar.",
             "Toca **Escribir en el TV** y después **Aceptar**.",
-        ), note = "Las apps con teclado propio, como YouTube, pueden no aceptar texto del celular. Ahí " + (if (mouse) "toca las letras con el mouse" else "elige las letras con las flechas") + " o usa el micrófono del control original."),
+        ), note = (if (vidaa) "Muchos televisores VIDAA no aceptan texto del celular. " else "") + "Las apps con teclado propio, como YouTube, pueden no aceptar texto del celular. Ahí " + (if (mouse) "toca las letras con el mouse" else "elige las letras con las flechas") + " o usa el micrófono del control original."),
         Topic("Algo no funciona", "Soluciones rápidas", Icons.Outlined.Build, listOf(
             "**Dice «Sin respuesta»:** revisa que el televisor esté encendido y en la misma red. La red de invitados no sirve.",
-            "**Pide permiso otra vez:** acepta el aviso en el televisor.",
+            if (vidaa) "**Se corta un momento cada pocos minutos:** es normal en estos televisores. Vuelve solo en unos 20 segundos." else "**Pide permiso otra vez:** acepta el aviso en el televisor.",
             "**El texto no aparece:** abre primero el teclado del televisor.",
             "**El volumen no cambia:** si usas barra de sonido, quizá solo obedece a su propio control.",
             "**Nada de lo anterior:** olvida el televisor en la lista y vincúlalo de nuevo.",

@@ -20,6 +20,7 @@ import com.controltv.core.LgTv
 import com.controltv.core.NoVoice
 import com.controltv.core.NotAllowed
 import com.controltv.core.NotPaired
+import com.controltv.core.NotSupported
 import com.controltv.core.Pairing
 import com.controltv.core.Pointer
 import com.controltv.core.Remote
@@ -29,6 +30,7 @@ import com.controltv.core.StreamApp
 import com.controltv.core.TvIdentityChanged
 import com.controltv.core.TvInfo
 import com.controltv.core.Typing
+import com.controltv.core.VidaaTv
 import com.controltv.core.Voice
 import com.controltv.core.WrongCode
 import com.controltv.core.wakeOnLan
@@ -49,9 +51,10 @@ import java.io.IOException
 import java.net.ConnectException
 
 private const val TALK_LIMIT_S = 15
+private const val TOO_NEW = "Este televisor usa una versión de VIDAA que la app todavía no puede manejar."
 
 enum class Link { CONNECTING, READY, RETRYING }
-/** Android TV vincula con un código; LG y Samsung, aceptando un aviso en el televisor. */
+/** Android TV vincula con un código; LG y Samsung, aceptando un aviso en el televisor; VIDAA no pide nada. */
 enum class PairStep { REQUESTING, CODE, CHECKING, APPROVE, REFUSED }
 
 sealed interface PointerState {
@@ -113,7 +116,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var pairing: Pairing? = null
     @Volatile private var remote: Remote? = null
     @Volatile private var pointer: Pointer? = null
-    /** El LG o Samsung conectado; con un Android TV es null. */
+    /** El LG, Samsung o VIDAA conectado; con un Android TV es null. */
     @Volatile private var smart: SmartTv? = null
     /** Conexión a un LG o Samsung que quizá todavía espera el permiso. */
     @Volatile private var dialing: java.io.Closeable? = null
@@ -215,7 +218,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** LG y Samsung: alguien tiene que aceptar el aviso que aparece en el televisor. */
+    /** LG y Samsung: alguien tiene que aceptar el aviso que aparece en el televisor. Un VIDAA conecta directo. */
     private fun askPermission(tv: TvInfo, reason: String?) {
         closeLater(dialing)
         dialing = null
@@ -233,7 +236,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 ensureActive()   // si ya se canceló, este fallo es de un intento viejo
                 pairStep(
                     PairStep.REFUSED,
-                    if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor."
+                    if (e is NotSupported) TOO_NEW
+                    else if (e is NotAllowed) "No se aceptó el permiso. Toca «Intentar de nuevo» y elige «Permitir» en el televisor."
                     else "El televisor no respondió. Enciéndelo y toca «Intentar de nuevo».",
                 )
             }
@@ -270,7 +274,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private class Session(val tv: SmartTv, val lost: CompletableDeferred<Exception>, val volume: () -> Pair<Int, Boolean>?)
 
-    /** Conecta con un LG o Samsung. Sin [saved], espera a que acepten el aviso. */
+    /** Conecta con un LG, Samsung o VIDAA. Sin [saved], espera a que acepten el aviso. */
     private suspend fun dial(tv: TvInfo, saved: Credentials?): Session {
         val job = kotlin.coroutines.coroutineContext[Job]
         val lost = CompletableDeferred<Exception>()
@@ -286,6 +290,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val live = withContext(io) {
             when (tv.brand) {
                 Brand.SAMSUNG -> SamsungTv.connect(tv.host, identity, saved, listener, opened = opened)
+                Brand.VIDAA -> VidaaTv.connect(tv.host, identity, listener, opened = opened)
                 else -> LgTv.connect(tv.host, identity, saved, listener, opened = opened)
             }
         }
@@ -310,13 +315,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     ensureActive()   // un intento viejo no debe tocar el televisor que se abrió después
                     if (e is NotAllowed) return@launch startPairing(tv.info, "El televisor pide permiso otra vez.")
                     if (generateSequence<Throwable>(e) { it.cause }.any { it is TvIdentityChanged }) return@launch forgotten(tv)
+                    // Una sola negativa puede ser del rato en que el TV no acepta conexiones.
+                    if (e is NotSupported && failures >= 2) { notify(TOO_NEW); return@launch showTvs() }
                 }
                 session = null
                 smart = null
                 failures++
                 setLink(tv, Link.RETRYING)
-                if (failures == 2) tv = relocated(tv)
-                delay(minOf(1000L * failures, 8000L))
+                // Los VIDAA cortan cada pocos minutos y tardan unos 20 segundos en volver a atender: se insiste seguido.
+                val vidaa = tv.brand == Brand.VIDAA
+                if (failures == 2 && !vidaa) tv = relocated(tv)
+                delay(minOf(1000L * failures, if (vidaa) 3000L else 8000L))
             }
         }
     }
@@ -469,6 +478,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun wake(tv: Tv) {
         val macs = tv.credentials?.macs.orEmpty()
+        if (tv.brand == Brand.VIDAA) return notify("Si el televisor está encendido, espera unos segundos: se está reconectando. Si está apagado, enciéndelo con su control original.")
         if (macs.isEmpty()) return notify("Este televisor solo se puede encender con su control original.")
         notify("Intentando encender el televisor. Si no enciende, activa en sus ajustes el encendido por Wi-Fi.")
         viewModelScope.launch(io) { macs.forEach { runCatching { wakeOnLan(it) } } }

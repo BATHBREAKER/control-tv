@@ -11,6 +11,7 @@ import com.controltv.core.LgTv
 import com.controltv.core.SamsungTv
 import com.controltv.core.TvInfo
 import com.controltv.core.TvTls
+import com.controltv.core.VidaaTv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -62,6 +63,8 @@ class Finder(context: Context, private val identity: Identity) {
         Brand.ANDROID -> runCatching { TvTls.identify(host, identity) }.getOrNull()
         Brand.LG -> LgTv.identify(host, identity)
         Brand.SAMSUNG -> SamsungTv.identify(host)
+        // Un Hisense o Riviera con Android TV podría atender también aquí: ese se maneja mejor como Android TV.
+        Brand.VIDAA -> if (answers(host, TvTls.PAIRING_PORT)) null else VidaaTv.identify(host, identity)
     }
 
     private suspend fun announced(onHost: (String) -> Unit) {
@@ -124,6 +127,6 @@ class Finder(context: Context, private val identity: Identity) {
         const val PROBES = 128
         val probes = Dispatchers.IO.limitedParallelism(PROBES)
         /** Qué marca atiende en cada puerto, en el orden en que se prueban. */
-        val ways = linkedMapOf(TvTls.PAIRING_PORT to Brand.ANDROID, 3001 to Brand.LG, 8001 to Brand.SAMSUNG, 3000 to Brand.LG)
+        val ways = linkedMapOf(TvTls.PAIRING_PORT to Brand.ANDROID, 3001 to Brand.LG, 8001 to Brand.SAMSUNG, 3000 to Brand.LG, VidaaTv.PORT to Brand.VIDAA)
     }
 }

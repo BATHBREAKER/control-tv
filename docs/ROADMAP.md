@@ -10,7 +10,7 @@ App Android para controlar por Wi-Fi cualquier Android TV / Google TV: botones, 
 - Volumen, silencio, encendido, flechas, Inicio, Atrás y reproducción.
 - En español, sin cuentas, sin anuncios y sin instalar una app en el TV.
 
-**Fuera de alcance:** control fuera de casa, duplicar pantalla. Hoy solo funciona con Android TV / Google TV; LG y Samsung están en la fase 4.
+**Fuera de alcance:** control fuera de casa, duplicar pantalla. Hoy solo funciona con Android TV / Google TV; LG, Samsung y VIDAA están en la fase 4.
 
 ## Cómo funciona
 
@@ -83,5 +83,8 @@ Marcado = comprobado en el Blaupunkt o en el Xiaomi.
 Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `docs/superpowers/plans/2026-12-30-lg-samsung.md`.
 - [x] LG (webOS) por Wi-Fi: botones, volumen, mouse, texto y apps (TV simulado, `FakeSmartTvs`)
 - [x] Samsung (Tizen, 2016 o posterior) por Wi-Fi: botones, texto y apps (TV simulado, `FakeSmartTvs`)
+- [x] VIDAA (Hisense y algunos Riviera) por Wi-Fi, modelos sin código: botones, volumen y apps (TV simulado, `FakeVidaa`)
+- [ ] VIDAA nuevos, que piden código y un certificado de Hisense: falta aclarar si se puede usar
+- [ ] Comprobar VIDAA y un Riviera con Google TV en televisores reales
 - [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
 - [ ] Infrarrojo, solo para televisores y en celulares con emisor. Diseño en `docs/superpowers/specs/2026-12-30-infrarrojo-tv-design.md`

@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
             Surface(shape = CircleShape, border = Hairline, contentColor = Deep) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Wifi, null, Modifier.size(18.dp))
-                    Text("Android TV · Google TV · LG · Samsung", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+                    Text("Android TV · Google TV · LG · Samsung · VIDAA", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }
             Text("Edición 7", style = MaterialTheme.typography.labelMedium, color = Deep)
@@ -116,7 +116,7 @@ import kotlinx.coroutines.delay
                             when {
                                 ui.noWifi -> "Este celular no está en una red Wi-Fi. Conéctate a la misma que usa el televisor y vuelve a buscar."
                                 ui.searching -> "Buscando en tu Wi-Fi…"
-                                ui.found.isEmpty() -> "No apareció ninguno. Revisa que el televisor sea Android TV, Google TV, LG o Samsung (desde 2016), que esté encendido y que no esté en la red de invitados."
+                                ui.found.isEmpty() -> "No apareció ninguno. Revisa que el televisor sea Android TV, Google TV, LG, Samsung (desde 2016) o Hisense/Riviera con VIDAA, que esté encendido y que no esté en la red de invitados."
                                 else -> "Búsqueda terminada"
                             },
                             Modifier.padding(start = 14.dp), style = MaterialTheme.typography.titleSmall, color = Deep,
@@ -167,7 +167,7 @@ import kotlinx.coroutines.delay
         AlertDialog(
             onDismissRequest = { forgetting = null },
             title = { Text("¿Olvidar ${tv.name}?") },
-            text = { Text(if (tv.brand == Brand.ANDROID) "Para volver a usarlo tendrás que vincularlo con un código nuevo." else "Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.") },
+            text = { Text(if (tv.brand == Brand.VIDAA) "Para volver a usarlo, elígelo otra vez en la lista." else if (tv.brand == Brand.ANDROID) "Para volver a usarlo tendrás que vincularlo con un código nuevo." else "Para volver a usarlo tendrás que aceptar otra vez el aviso en el televisor.") },
             confirmButton = { TextButton({ model.forget(tv); forgetting = null }) { Text("Olvidar") } },
             dismissButton = { TextButton({ forgetting = null }) { Text("Cancelar") } },
         )
@@ -192,7 +192,7 @@ private val Tv.place get() = info.place
     }
 }
 
-/** LG y Samsung no usan código: se acepta un aviso en el televisor. */
+/** LG y Samsung no usan código: se acepta un aviso en el televisor. VIDAA no pide nada. */
 @Composable private fun ApproveScreen(screen: Screen.Pair, model: AppModel) = Box(Modifier.fillMaxSize()) {
     val waiting = screen.step == PairStep.APPROVE
     // Buscar el control original toma tiempo: que la pantalla no se apague mientras tanto.
@@ -202,7 +202,7 @@ private val Tv.place get() = info.place
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Header("Vincular ${screen.tv.name}", "Emparejamiento Wi-Fi") { model.showTvs() }
-            if (waiting) Text("Acepta el aviso que aparece en el televisor. Usa su control original para elegir «Permitir» o «Aceptar».", style = MaterialTheme.typography.bodyLarge)
+            if (waiting) Text(if (screen.tv.brand == Brand.VIDAA) "Conectando con el televisor…" else "Acepta el aviso que aparece en el televisor. Usa su control original para elegir «Permitir» o «Aceptar».", style = MaterialTheme.typography.bodyLarge)
             screen.error?.let { ErrorCard(it) }
             if (waiting) CircularProgressIndicator(Modifier.size(28.dp).align(Alignment.CenterHorizontally), Turquoise)
         }

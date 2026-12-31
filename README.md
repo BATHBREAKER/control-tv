@@ -32,7 +32,7 @@ Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones lle
 
 El mouse, y escribir en apps con teclado propio como YouTube, necesitan activar una vez la depuración por USB en el televisor. La app te guía. Úsala solo en la red de tu casa: esa conexión no va cifrada.
 
-Necesita Android 8 o superior. **LG (webOS) y Samsung (Tizen, desde 2016) están en prueba:** solo se han comprobado con televisores simulados. No funciona con Roku.
+Necesita Android 8 o superior. **LG (webOS) y Samsung (Tizen, desde 2016) están en prueba:** solo se han comprobado con televisores simulados. Lo mismo pasa con **VIDAA**, el sistema de Hisense que usan algunos Riviera: solo los modelos que no piden código, y sin mouse. Los Riviera con Google TV o Android TV se manejan como cualquier Android TV. No funciona con Roku.
 
 ## Estado
 

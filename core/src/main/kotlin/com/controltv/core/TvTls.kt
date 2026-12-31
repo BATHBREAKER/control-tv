@@ -21,7 +21,7 @@ object TvTls {
     const val PAIRING_PORT = 6467
 
     /** Con [pin] solo se acepta ese certificado exacto; sin él (al vincular) se acepta el que presente el TV. */
-    fun connect(host: String, port: Int, identity: Identity, pin: String?, timeoutMs: Int = 5000): SSLSocket {
+    fun connect(host: String, port: Int, identity: Identity, pin: String?, timeoutMs: Int = 5000, onCertificate: () -> Unit = {}): SSLSocket {
         val keys = object : X509ExtendedKeyManager() {
             override fun getClientAliases(type: String?, issuers: Array<out Principal>?) = arrayOf("tv")
             override fun chooseClientAlias(types: Array<out String>?, issuers: Array<out Principal>?, s: Socket?) = "tv"
@@ -34,6 +34,7 @@ object TvTls {
             override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, type: String?) = throw CertificateException()
             override fun checkServerTrusted(chain: Array<out X509Certificate>, type: String?) {
+                onCertificate()
                 if (pin != null && fingerprint(chain[0]) != pin) throw TvIdentityChanged()
             }
         }

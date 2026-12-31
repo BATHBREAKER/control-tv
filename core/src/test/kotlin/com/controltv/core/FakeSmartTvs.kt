@@ -4,8 +4,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Un LG y un Samsung simulados para probar la app en el emulador: `FakeSmartTvs <carpeta>`. Escribe en pantalla lo que reciben.
- * Si existe `<carpeta>/rechazo`, niegan el permiso; con `<carpeta>/apagado`, cortan todo. Con `<carpeta>/mudo`, el LG acepta la conexión y no contesta. Aceptan a los 4 segundos. No la ejecuta Gradle.
+ * Un LG, un Samsung y un VIDAA simulados para probar la app en el emulador: `FakeSmartTvs <carpeta>`. Escribe en pantalla lo que reciben.
+ * Si existe `<carpeta>/rechazo`, niegan el permiso; con `<carpeta>/apagado`, cortan todo. Con `<carpeta>/mudo`, el LG acepta la conexión y no contesta; con `<carpeta>/nuevo`, el VIDAA rechaza como los que piden código. Aceptan a los 4 segundos. No la ejecuta Gradle.
  */
 object FakeSmartTvs {
     private lateinit var folder: File
@@ -20,6 +20,9 @@ object FakeSmartTvs {
         FakeWs(identity, 8002) { samsung() }
         val info = """{"device":{"type":"Samsung SmartTV","id":"uuid:sam","name":"Samsung Cuarto","wifiMac":"aa:bb:cc:dd:ee:01","TokenAuthSupport":"true"}}"""
         FakeWs(port = 8001, answer = { if (has("apagado")) "" else "HTTP/1.1 200 OK\r\nContent-Length: ${info.length}\r\n\r\n$info" }) { }
+        FakeVidaa(VidaaTv.PORT, { if (has("apagado")) null else if (has("nuevo")) 5 else 0 }, log = { topic, text -> log("VIDAA ${topic.substringAfterLast('/')} $text") }).also { tv ->
+            Thread { while (true) { if (has("apagado") || has("nuevo")) tv.drop(); Thread.sleep(200) } }.apply { isDaemon = true }.start()
+        }
         log("listos")
         Thread.currentThread().join()
     }
