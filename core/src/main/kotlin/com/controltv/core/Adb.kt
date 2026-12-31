@@ -42,14 +42,24 @@ class Adb private constructor(private val socket: Socket) : Closeable {
             incoming.offer(END)
         }
 
-        internal fun awaitWrite(timeoutMs: Long) = synchronized(lock) {
+        private inline fun await(timeoutMs: Long, ready: () -> Boolean) {
             val limit = System.nanoTime() + timeoutMs * 1_000_000
-            while (!canWrite && !ended) {
+            while (!ready() && !ended) {
                 val left = (limit - System.nanoTime()) / 1_000_000
                 if (left <= 0) throw SocketTimeoutException("el televisor no responde")
                 lock.wait(left)
             }
+        }
+
+        internal fun awaitWrite(timeoutMs: Long) = synchronized(lock) {
+            await(timeoutMs) { canWrite }
             if (ended) throw EOFException("canal cerrado")
+        }
+
+        /** Un comando corto puede contestar y cerrar antes de que se llegue a esperar aquí: eso también es haber abierto. */
+        internal fun awaitOpen(timeoutMs: Long) = synchronized(lock) {
+            await(timeoutMs) { remoteId != 0 }
+            if (remoteId == 0) throw EOFException("canal cerrado")
         }
 
         /** Vuelve cuando el TV recibió todo: así nunca se acumulan envíos atrasados. */
@@ -83,7 +93,7 @@ class Adb private constructor(private val socket: Socket) : Closeable {
         streams[stream.localId] = stream
         try {
             send(OPEN, stream.localId, 0, (service + "\u0000").toByteArray())
-            stream.awaitWrite(timeoutMs)
+            stream.awaitOpen(timeoutMs)
         } catch (e: IOException) {
             streams.remove(stream.localId)
             throw e

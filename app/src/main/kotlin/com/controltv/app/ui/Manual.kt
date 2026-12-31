@@ -116,6 +116,12 @@ private val infraredTopics = listOf(
         "Cuando suba otra vez, toca **Sí**. La app te pregunta por unos botones más.",
         "Ponle un nombre y toca **Guardar**. No tendrás que repetirlo.",
     ), note = "Cada marca usa sus propias señales y a veces varias. Por eso hay que probar: el televisor no puede decirle al celular cuál entiende."),
+    Topic("Búsqueda automática", "Si tu tele es Android TV o Google TV", Icons.Outlined.AutoAwesome, listOf(
+        "Conecta primero el televisor por **Wi-Fi** y activa el **mouse** en Táctil: la búsqueda usa el mismo permiso.",
+        "Vuelve a la lista, toca **Agregar por infrarrojo** y después **Búsqueda automática**.",
+        "Deja el celular quieto, apuntando a la tele a **uno o dos metros**, y toca **Empezar**. Toma hasta 10 minutos.",
+        "Cuando la tele reconozca una señal, la app se detiene sola y aprende los botones. Toca **Guardar**.",
+    ), note = "El Wi-Fi solo hace falta para buscar. Después el infrarrojo funciona sin él."),
     Topic("Ninguna señal sirvió", "Qué hacer, en orden", Icons.Outlined.Autorenew, listOf(
         "Comprueba que el celular envía: abre la **cámara de otro celular**, apunta al borde de arriba del tuyo y envía una señal. En muchas cámaras se ve una luz.",
         "Repite **más cerca** y sin sol directo sobre el televisor.",

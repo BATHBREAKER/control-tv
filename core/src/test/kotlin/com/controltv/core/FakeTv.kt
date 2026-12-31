@@ -95,6 +95,14 @@ object FakeTv {
                 word("OPEN") -> {
                     send("OKAY", from, from)
                     val service = data.toString(Charsets.UTF_8)
+                    // Los nombres de las teclas y, después, las teclas que se escriban en `<carpeta>/teclas`, con el formato de getevent.
+                    if (service.startsWith("shell:getevent -i")) { send("WRTE", from, from, "  name:     \"IR_KTCIR\"\n".toByteArray()); send("CLSE", from, from) }
+                    if (service.startsWith("shell:cat")) { send("WRTE", from, from, "key 115 VOLUME_UP\n".toByteArray()); send("CLSE", from, from) }
+                    if (service == "shell:getevent\u0000") thread {
+                        val keys = File(folder, "teclas").also { it.writeText("") }
+                        var at = 0
+                        runCatching { while (!socket.isClosed) { val all = keys.readBytes(); if (all.size > at) { send("WRTE", from, from, all.copyOfRange(at, all.size)); at = all.size }; Thread.sleep(20) } }
+                    }
                     if (service.startsWith("shell:wc")) { send("WRTE", from, from, "0".toByteArray()); send("CLSE", from, from) }
                     if (service.startsWith("localabstract:")) send("WRTE", from, from, ByteArray(1))
                 }

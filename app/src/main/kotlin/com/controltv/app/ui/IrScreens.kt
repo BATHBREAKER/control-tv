@@ -14,6 +14,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.controltv.app.AppModel
 import com.controltv.app.IrStep
 import com.controltv.app.Screen
+import com.controltv.app.Tv
 import com.controltv.core.Brand
 import java.text.Normalizer
 
@@ -40,7 +42,7 @@ private val common = listOf("Samsung", "LG", "Sony", "Riviera", "Indurama", "His
 
 private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter(Char::isLetterOrDigit)
 
-@Composable fun IrBrandsScreen(screen: Screen.IrBrands, model: AppModel) {
+@Composable fun IrBrandsScreen(screen: Screen.IrBrands, saved: List<Tv>, model: AppModel) {
     var help by rememberSaveable { mutableStateOf(false) }
     if (help) return Manual(null, Brand.INFRARED, onClose = { help = false })
     BackHandler { model.showTvs() }
@@ -57,6 +59,7 @@ private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normali
             Header("Marca del televisor", "Infrarrojo") { model.showTvs() }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(24.dp), leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Busca la marca", color = Muted) })
             HowTo { help = true }
+            AskTheTv(saved, model)
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (names == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(color = Turquoise) } }
@@ -90,13 +93,18 @@ private val questions = mapOf(
     "POWER" to Question("Apagar", "¿Se apagó el televisor?"),
 )
 
+/** Los Android TV ya conectados pueden decir por Wi-Fi qué señal entendieron: no hay que adivinar. */
+@Composable private fun AskTheTv(saved: List<Tv>, model: AppModel) = saved.filter { it.brand == Brand.ANDROID }.take(3).forEach { tv ->
+    SoftButton("Búsqueda automática con ${tv.name}", Icons.Outlined.AutoAwesome) { model.hunt.open(tv) }
+}
+
 /** Lleva al manual del infrarrojo sin perder lo que se estaba haciendo. */
 @Composable private fun HowTo(onClick: () -> Unit) = TextButton(onClick, Modifier.fillMaxWidth()) {
     Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Deep)
     Text("¿Cómo se hace?", Modifier.padding(start = 8.dp), color = Deep)
 }
 
-@Composable fun IrTestScreen(screen: Screen.IrTest, model: AppModel) {
+@Composable fun IrTestScreen(screen: Screen.IrTest, saved: List<Tv>, model: AppModel) {
     var help by rememberSaveable { mutableStateOf(false) }
     if (help) return Manual(null, Brand.INFRARED, onClose = { help = false })
     val leave = { screen.replacing?.let(model::open) ?: model.ir.chooseBrand() }
@@ -111,6 +119,7 @@ private val questions = mapOf(
             IrStep.NOTHING -> {
                 Text("El televisor no obedeció ninguna señal.", style = MaterialTheme.typography.titleMedium)
                 Tip("Revisa que esté encendido, acércate a uno o dos metros y apunta con el borde de arriba del celular a la parte de abajo del televisor. Quita la funda si tapa ese borde.")
+                AskTheTv(saved, model)
                 if (screen.untried > 0) MainButton("Probar las ${screen.untried} que faltan", Icons.Outlined.Search) { model.ir.more() }
                 SoftButton("Probar otra vez", Icons.Outlined.Autorenew) { model.ir.start(screen.brand, screen.replacing) }
                 if (screen.brand != null && screen.startsWith == null) SoftButton("Probar señales de otras marcas", Icons.Outlined.Search) { model.ir.start(null, screen.replacing) }

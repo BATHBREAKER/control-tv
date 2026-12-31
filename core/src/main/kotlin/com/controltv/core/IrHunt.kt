@@ -1,0 +1,218 @@
+package com.controltv.core
+
+import java.io.Closeable
+import java.io.IOException
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** Una tecla que el televisor dice haber recibido. [button] null: la reconoció, pero no es una de las que usa la app. */
+data class Heard(val button: String?, val code: Int, val label: String?)
+
+/** Escucha qué teclas recibe un Android TV mientras le llegan señales. */
+interface IrEar : Closeable {
+    /** La siguiente tecla, o null si no llega ninguna a tiempo. Lanza si se perdió la conexión. */
+    fun next(timeoutMs: Long): Heard?
+}
+
+/** Lee por ADB lo que reciben los controles del televisor. No cambia nada en él. Se queda con [adb]: lo cierra al cerrarse. */
+class AdbEar(private val adb: Adb) : IrEar {
+    private val labels: Map<Int, String>
+    private val events: Adb.Stream
+    private val heard = LinkedBlockingQueue<Heard>()
+
+    init {
+        try {
+            val name = Regex("name: +\"(IR_[A-Za-z0-9_]+|[A-Za-z0-9_]*[iI][rR]_input)\"").find(adb.shell("getevent -i 2>/dev/null | grep name"))?.groupValues?.get(1)
+            val layout = listOfNotNull(name, "Generic").firstNotNullOfOrNull { file ->
+                adb.shell("cat /vendor/usr/keylayout/$file.kl 2>/dev/null || cat /system/usr/keylayout/$file.kl 2>/dev/null").let(::layout).takeIf { it.isNotEmpty() }
+            }.orEmpty()
+            // Algunos fabricantes ponen aparte las teclas de Netflix, YouTube o el menú.
+            val extra = name?.let { extras(adb.shell("cat /vendor/etc/$it.xml 2>/dev/null")) }.orEmpty()
+            labels = layout + extra
+            events = adb.open("shell:getevent")
+        } catch (e: Exception) {
+            adb.close()
+            throw e
+        }
+        thread(name = "tv-oido", isDaemon = true) {
+            var rest = ""
+            try {
+                while (true) {
+                    val block = events.read(Long.MAX_VALUE) ?: break
+                    val lines = (rest + block.toString(Charsets.UTF_8)).split('\n')
+                    rest = lines.last()
+                    lines.dropLast(1).mapNotNull(::key).forEach { heard += Heard(buttonFor(it), it, labels[it]) }
+                }
+            } catch (_: Exception) {
+                // Se cortó: lo avisa next().
+            }
+            close()
+        }
+    }
+
+    private fun buttonFor(code: Int) = buttons[labels[code]] ?: usual[code]
+
+    override fun next(timeoutMs: Long): Heard? = heard.poll(timeoutMs, TimeUnit.MILLISECONDS)
+        ?: if (adb.isOpen && !events.ended) null else throw IOException("se perdió la conexión con el televisor")
+
+    override fun close() = adb.close()
+
+    internal companion object {
+        /** El código de la tecla si la línea dice que se pulsó una; las sueltas y los movimientos no cuentan. */
+        fun key(line: String): Int? {
+            val parts = line.trim().substringAfter(": ", "").trim().split(Regex(" +"))
+            if (parts.size != 3 || parts[0] != "0001") return null
+            return parts[1].toIntOrNull(16)?.takeIf { parts[2].trimStart('0').isNotEmpty() }
+        }
+
+        /** «key 115 VOLUME_UP», una por línea. */
+        fun layout(text: String): Map<Int, String> = text.lineSequence().mapNotNull { line ->
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size >= 3 && parts[0] == "key") parts[1].toIntOrNull()?.to(parts[2]) else null
+        }.toMap()
+
+        fun extras(text: String): Map<Int, String> = Regex("scancode=\"(\\d+)\"\\s+label=\"(?:KEYCODE_|KEY_)?(\\w+)\"").findAll(text).associate { it.groupValues[1].toInt() to it.groupValues[2] }
+
+        /** Los nombres que da Android a cada tecla. */
+        val buttons: Map<String?, String> = mapOf(
+            "DPAD_UP" to "UP", "DPAD_DOWN" to "DOWN", "DPAD_LEFT" to "LEFT", "DPAD_RIGHT" to "RIGHT", "DPAD_CENTER" to "OK", "ENTER" to "OK",
+            "HOME" to "HOME", "MOVE_HOME" to "HOME", "BACK" to "BACK", "MENU" to "MENU", "TV_SETTING" to "MENU", "SETTINGS" to "MENU",
+            "VOLUME_UP" to "VOLUME_UP", "VOLUME_DOWN" to "VOLUME_DOWN", "VOLUME_MUTE" to "MUTE", "MUTE" to "MUTE", "POWER" to "POWER", "TV_POWER" to "POWER",
+            "CHANNEL_UP" to "CHANNEL_UP", "CHANNEL_DOWN" to "CHANNEL_DOWN", "GUIDE" to "GUIDE", "TV_INPUT" to "INPUT",
+            "MEDIA_PLAY_PAUSE" to "PLAY_PAUSE", "MEDIA_PLAY" to "PLAY", "MEDIA_PAUSE" to "PAUSE", "MEDIA_REWIND" to "REWIND", "MEDIA_FAST_FORWARD" to "FORWARD",
+            "NETFLIX" to "NETFLIX", "YOUTUBE" to "YOUTUBE", "PRIME_VIDEO" to "PRIME", "DISNEY" to "DISNEY", "DISNEY_PLUS" to "DISNEY",
+        ) + ('0'..'9').associate { "$it" to "$it" }
+
+        /** Los números que usa Linux, por si el televisor no deja leer sus nombres. */
+        val usual = mapOf(
+            103 to "UP", 108 to "DOWN", 105 to "LEFT", 106 to "RIGHT", 28 to "OK", 352 to "OK", 353 to "OK", 102 to "HOME", 172 to "HOME", 158 to "BACK", 139 to "MENU",
+            115 to "VOLUME_UP", 114 to "VOLUME_DOWN", 113 to "MUTE", 116 to "POWER", 402 to "CHANNEL_UP", 403 to "CHANNEL_DOWN", 362 to "GUIDE", 365 to "GUIDE",
+            164 to "PLAY_PAUSE", 207 to "PLAY", 119 to "PAUSE", 168 to "REWIND", 208 to "FORWARD", 11 to "0",
+        ) + (1..9).associate { it + 1 to "$it" }
+    }
+}
+
+/**
+ * Busca el código de un televisor sin que nadie mire la pantalla: envía señales y él mismo dice cuál entendió. [emit] vuelve cuando la señal
+ * terminó de salir. [active] false detiene la búsqueda.
+ */
+class IrHunt(private val book: IrBook, private val ear: IrEar, private val emit: (IrSignal) -> Unit, private val active: () -> Boolean = { true }) {
+    class Hit(val signal: IrSignal, val heard: Heard)
+    /** Llegó una tecla de servicio del fabricante: no se sigue probando a ciegas. */
+    class ServiceKey : Exception("tecla de servicio")
+
+    /** Las de los controles conocidos primero, después todas las direcciones NEC de 8 bits y al final, si se pide, las de 16. */
+    val short: List<IrSignal> by lazy { (known() + grid(0..0xFF) { a, c -> IrSignal.of("NEC", a, c) }).distinct() }
+    /** Dos teclas por cada dirección de 16 bits: son horas. */
+    val long: Int get() = LONG_COMMANDS.size * 0x10000
+
+    private fun known(): List<IrSignal> = book.candidates(null).flatMap { c -> SAFE.mapNotNull { c.remote.buttons[it] } }.filter { !it.text.startsWith("RAW") }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        // Primero una señal de cada aparato distinto: el que acierta suele aparecer en los primeros segundos.
+        .let { all -> val first = all.distinctBy { it.device }; first + (all - first.toSet()) }
+
+    private fun grid(addresses: IntRange, make: (Long, Long) -> IrSignal?) = COMMANDS.flatMap { c -> addresses.mapNotNull { make(it.toLong(), c) } }
+
+    private fun longAt(i: Int): IrSignal? {
+        val address = i / LONG_COMMANDS.size
+        if (address shr 8 xor (address and 0xFF) == 0xFF) return null   // esas ya se probaron
+        val command = LONG_COMMANDS[i % LONG_COMMANDS.size]
+        return IrSignal.of("NECext", address.toLong(), command or (command.inv() and 0xFF shl 8))
+    }
+
+    /** null si ninguna sirvió o se detuvo. [step] recibe por cuál va. */
+    fun find(from: Int = 0, long: Boolean = false, step: (Int) -> Unit = {}): Hit? {
+        quiet()
+        val recent = ArrayDeque<IrSignal>()
+        val total = if (long) this.long else short.size
+        for (i in from until total) {
+            if (!active()) return null
+            step(i)
+            val signal = (if (long) longAt(i) else short[i]) ?: continue
+            emit(signal)
+            recent.addFirst(signal)
+            if (recent.size > RECENT) recent.removeLast()
+            // Las últimas pueden contestar cuando ya no quedan más por enviar.
+            if (ear.next(if (i == total - 1) ANSWER_MS else 0) != null) confirm(recent)?.let { return it }
+        }
+        return null
+    }
+
+    /** El aviso llega un instante después por el Wi-Fi: se repiten las últimas, una por una, para saber cuál fue. */
+    private fun confirm(recent: List<IrSignal>): Hit? {
+        quiet()
+        for (signal in recent) {
+            if (!active()) return null
+            emit(signal)
+            ear.next(ANSWER_MS)?.let { quiet(); return Hit(signal, it) }
+        }
+        return null   // alguien apretó otro control
+    }
+
+    /** Espera a que el televisor deje de avisar de lo anterior. */
+    private fun quiet() { while (ear.next(QUIET_MS) != null) { if (!active()) return } }
+
+    /** Los demás botones del aparato que contestó, según controles conocidos. El televisor confirma cada uno. */
+    fun known(hit: Hit, step: (Int) -> Unit = {}): Map<String, IrSignal> {
+        val alike = book.candidates(null).flatMap { it.remote.buttons.entries }.filter { it.key != "POWER" && it.value.device == hit.signal.device }.map { it.value }.distinct()
+        return listen(alike, start(hit), step)
+    }
+
+    /**
+     * Prueba a ciegas las órdenes que faltan, de las más comunes a las menos, hasta tener los botones principales. Lanza [ServiceKey] si llega una
+     * del fabricante. [found] se va llenando: lo encontrado sirve aunque se corte.
+     */
+    fun complete(hit: Hit, found: MutableMap<String, IrSignal>, step: (Int) -> Unit = {}) {
+        val common = book.candidates(null).flatMap { it.remote.buttons.values }.filter { it.text.startsWith("NEC") }.groupingBy { command(it) }.eachCount()
+        val order = (0..0xFF).sortedByDescending { common[it] ?: 0 }.mapNotNull { with(hit.signal, it) }
+        listen(order, found, step, blind = true)
+    }
+
+    fun start(hit: Hit): MutableMap<String, IrSignal> = LinkedHashMap<String, IrSignal>().also { map -> hit.heard.button?.let { map[it] = hit.signal } }
+
+    private fun listen(signals: List<IrSignal>, found: MutableMap<String, IrSignal>, step: (Int) -> Unit, blind: Boolean = false): MutableMap<String, IrSignal> {
+        val tried = found.values.toSet()
+        for ((i, signal) in signals.filter { it !in tried }.withIndex()) {
+            if (!active() || found.keys.containsAll(ENOUGH)) break
+            step(i)
+            emit(signal)
+            val heard = ear.next(ANSWER_MS) ?: continue
+            quiet()
+            if (blind && (heard.code in SERVICE || heard.label.orEmpty().startsWith("FACTORY"))) throw ServiceKey()
+            heard.button?.let { found.putIfAbsent(it, signal) }
+            if (heard.button == "POWER") emit(signal)   // que la tele no se quede apagada a mitad de la búsqueda
+        }
+        return found
+    }
+
+    companion object {
+        /** Teclas que no apagan, no borran ni cambian ajustes. */
+        private val SAFE = listOf("VOLUME_UP", "VOLUME_DOWN", "MUTE", "UP", "DOWN", "LEFT", "RIGHT")
+        /** Con estos ocho números, en esas mismas teclas, se acierta en 434 de 450 controles NEC conocidos. */
+        private val COMMANDS = listOf(0x03L, 0x15L, 0x0bL, 0x8eL, 0x44L, 0x1aL, 0x0cL, 0x11L)
+        private val LONG_COMMANDS = listOf(0x15L, 0x1aL)
+        /** Con estos botones ya se puede usar el televisor. */
+        val ENOUGH = setOf("POWER", "VOLUME_UP", "VOLUME_DOWN", "MUTE", "UP", "DOWN", "LEFT", "RIGHT", "OK", "BACK", "HOME", "MENU")
+        /** KEY_MACRO1 en adelante: los KTC las usan para las pruebas de fábrica. */
+        private val SERVICE = 0x290..0x2af
+        private const val RECENT = 12
+        private const val ANSWER_MS = 450L
+        private const val QUIET_MS = 250L
+
+        private fun command(signal: IrSignal) = (signal.text.substringAfterLast(' ').toLong(16) and 0xFF).toInt()
+
+        /** La misma señal con otra orden; null si su protocolo no la admite. */
+        private fun with(signal: IrSignal, command: Int): IrSignal? {
+            val parts = signal.text.split(' ')
+            val old = parts[2].toLong(16)
+            // En los NEC extendidos el segundo byte suele ser el contrario del primero; si no lo es, se deja como estaba.
+            val value = if (!parts[0].endsWith("ext")) command.toLong() else {
+                val high = old shr 8 and 0xFF
+                command.toLong() or ((if (high == (old.inv() and 0xFF)) (command.inv() and 0xFF).toLong() else high) shl 8)
+            }
+            val limit = when (parts[0]) { "SIRC", "SIRC15", "SIRC20" -> 0x7F; "RC5", "RC5X" -> 0x3F; else -> 0xFF }
+            return if (command > limit) null else IrSignal.of(parts[0], parts[1].toLong(16), value)
+        }
+    }
+}

@@ -65,9 +65,10 @@ import kotlinx.coroutines.delay
                 Screen.Tvs -> TvList(ui, model)
                 is Screen.Pair -> PairScreen(screen, model)
                 is Screen.Control -> ControlScreen(ui, screen, model)
-                is Screen.IrBrands -> IrBrandsScreen(screen, model)
-                is Screen.IrTest -> IrTestScreen(screen, model)
+                is Screen.IrBrands -> IrBrandsScreen(screen, ui.saved, model)
+                is Screen.IrTest -> IrTestScreen(screen, ui.saved, model)
                 is Screen.Bluetooth -> BtScreen(screen, model)
+                is Screen.IrHunt -> HuntScreen(screen, model)
                 is Screen.IrFix -> IrFixScreen(screen, model)
             }
         }

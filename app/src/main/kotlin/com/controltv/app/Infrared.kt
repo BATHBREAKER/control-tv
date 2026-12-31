@@ -19,7 +19,7 @@ class Infrared(private val context: Context) {
     /** Vuelve cuando la señal terminó de salir: algunos celulares devuelven el control antes y se pisaría con la siguiente. */
     @Synchronized fun send(wave: Wave) {
         val start = System.nanoTime()
-        if (pretend) Log.i("ControlTvIr", "${wave.hz} ${wave.times.take(40)}") else emitter!!.transmit(wave.hz, wave.times)
+        if (pretend) Log.i("ControlTvIr", "${wave.hz} ${wave.times.take(70)}") else emitter!!.transmit(wave.hz, wave.times)
         val left = wave.lasts / 1000 - (System.nanoTime() - start) / 1_000_000
         if (left > 0) Thread.sleep(left)
     }

@@ -64,6 +64,9 @@ enum class PairStep { REQUESTING, CODE, CHECKING, APPROVE, REFUSED }
 /** Agregar un televisor por Bluetooth. WAITING: el televisor busca al celular, y no al revés. */
 enum class BtStep { PERMISSION, TURN_ON, SEARCHING, CHOOSING, PAIRING, WAITING, UNSUPPORTED }
 
+/** Búsqueda en la que el televisor confirma las señales. LEARNING: ya contestó y se averiguan sus botones. */
+enum class HuntStep { READY, CONNECTING, ASKING, SEARCHING, LEARNING, FOUND, NOTHING }
+
 enum class IrStep { LOADING, TESTING, NOTHING, DONE }
 
 sealed interface PointerState {
@@ -87,6 +90,11 @@ sealed interface Screen {
         val brand: String?, val replacing: Tv?, val startsWith: List<String>?, val step: IrStep = IrStep.LOADING, val button: String? = null,
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
         val untried: Int = 0, val resume: Int = 0,
+    ) : Screen
+    /** [tv]: el Android TV que confirma. [long]: la búsqueda de horas. [resume] y [resumeLong]: por dónde seguir. [completed]: ya se buscaron los botones que faltaban. */
+    data class IrHunt(
+        val tv: Tv, val step: HuntStep = HuntStep.READY, val index: Int = 0, val total: Int = 0, val long: Boolean = false, val resume: Int = 0, val resumeLong: Int = 0,
+        val code: String = "", val buttons: Set<String> = emptySet(), val completed: Boolean = false, val error: String? = null,
     ) : Screen
     /** [name]: el televisor con el que se está emparejando. [location]: este Android pide la Ubicación encendida para buscar. */
     data class Bluetooth(val step: BtStep, val found: List<BtDevice> = emptyList(), val name: String? = null, val error: String? = null, val location: Boolean = false) : Screen
@@ -154,6 +162,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val bt = BtFlow(viewModelScope, state, bluetooth, ::open)
     val irFix = IrFix(viewModelScope, state, infrared, sendOrder, ::open)
 
+    val hunt = HuntFlow(app, viewModelScope, state, infrared, { identity }, phoneName, ::open)
+
     init {
         val tvs = saved.all()
         state.update { it.copy(infrared = infrared.present, bluetooth = bluetooth.present, saved = tvs, screen = tvs.firstOrNull()?.let { tv -> Screen.Control(tv, Link.CONNECTING) } ?: Screen.Tvs) }
@@ -169,13 +179,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             is Screen.Pair -> if (screen.step == PairStep.APPROVE) startPairing(screen.tv)
             is Screen.IrFix -> linkInfrared(screen.tv)
             is Screen.Bluetooth -> if (screen.step != BtStep.UNSUPPORTED) bt.start(screen.error)
-            is Screen.IrBrands, is Screen.IrTest -> {}
+            is Screen.IrBrands, is Screen.IrTest, is Screen.IrHunt -> {}
         }
     }
 
     fun onStop() {
         ir.stop()
         bt.stop()
+        hunt.pause()
         searchJob?.cancel()
         if ((state.value.screen as? Screen.Pair)?.step == PairStep.APPROVE) pairJob?.cancel()
         unlink()

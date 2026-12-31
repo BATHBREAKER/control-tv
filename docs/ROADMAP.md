@@ -103,10 +103,12 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [x] El celular como control Bluetooth: botones, mouse, teclado y números (televisor simulado; el registro como control, comprobado en Android 16)
 - [ ] Probarlo en el Blaupunkt 32TBKGHD y anotar si hay que aceptar algo en la tele
 - [ ] Ver si enciende el televisor apagado
-- [ ] Búsqueda infrarroja automática: el celular envía y el televisor confirma por Wi-Fi
+- [x] Búsqueda infrarroja automática (1.8.0): el celular envía y el televisor confirma por Wi-Fi, con el mismo permiso del mouse. Prueba 4.182 señales en unos 10 minutos, incluidas las 256 direcciones NEC de 8 bits; la búsqueda larga cubre las de 16 bits en unas horas (televisor simulado)
+- [ ] Correrla en el Blaupunkt 32TBKGHD y, si aparece, agregar su código al banco como KTC
+- [x] ADB: un comando que contestaba y cerraba al instante se tomaba como fallo
 
 ### Siguiente, en este orden
-1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Su control original está dañado: no sirve para copiarlo. El televisor (modelo 32TBKGHD, placa KTC, procesador RTD2841A) recibe por `IR_KTCIR`; su tabla de señales está en el núcleo y no se puede leer sin ser administrador, pero sí se ve en vivo cada tecla que reconoce. Con eso se puede buscar sola.
+1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Su control original está dañado: no sirve para copiarlo. El televisor (modelo 32TBKGHD, placa KTC, procesador RTD2841A) recibe por `IR_KTCIR`; su tabla de señales está en el núcleo y no se puede leer sin ser administrador, pero sí se ve en vivo cada tecla que reconoce. Con eso trabaja la búsqueda automática.
 2. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
 3. **Compartir un control encontrado.** Guardar el control que ya funciona como archivo `.ir`, para pasarlo a otro celular sin repetir la búsqueda.
 4. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
