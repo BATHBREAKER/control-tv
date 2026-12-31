@@ -80,6 +80,11 @@ function search(txt,t,p,vacio='Buscar'){rr(44,50,772,92,46);g.fillStyle='#fff';g
   text(txt||vacio,150,112,50,txt?INK:'#8aa5a3',{f:'R',w:500,al:'left'});if(txt&&(t*2|0)%2==0){g.fillStyle=T;g.fillRect(156+g.measureText(txt).width,68,5,56)}
   for(let i=0;i<3;i++){const q=g.createLinearGradient(0,190,0,430);cols[i].forEach((c,j)=>q.addColorStop(j,c));save(()=>{g.globalAlpha=p?clamp(p*1.6-i*.2):.18;g.translate(0,p?(1-out(p))*50:0);rr(44+i*264,190,244,240,16);g.fillStyle=p?q:'#2a5a59';g.fill();if(p)icon([2,0,3][i],166+i*264,310,96)})}}
 
+const vol=(v,on)=>{rr(TV.w-64,110,26,264,13);fill('#fff',.3);rr(TV.w-64,110+264*(1-v),26,264*v,13);g.fillStyle=on?'#5AD6CE':'#fff';g.fill();if(on)text('+',TV.w-51,96,76,'#fff')}
+const senal=n=>{g.fillStyle='#fff';g.fillRect(48,608,620,70);text(`Subir volumen: señal ${n} de 6`,53,657,40,D,{f:'R',w:600,al:'left'})}
+const aviso=(s,t,s0)=>save(()=>{const k=back(at(t,s0,.3));g.translate(430,240);g.scale(k,k);rr(-240,-70,480,140,40);g.fillStyle='rgba(4,40,40,.88)';g.fill();text(s,0,28,84,'#fff')})
+const listo=(s,t,s0)=>{const k=back(at(t,s0,.35));save(()=>{g.translate(430,200);g.scale(k,k);g.beginPath();g.arc(0,0,92,0,7);g.fillStyle=T;g.fill();g.strokeStyle='#fff';g.lineWidth=20;g.lineCap=g.lineJoin='round';g.beginPath();g.moveTo(-40,4);g.lineTo(-10,34);g.lineTo(44,-30);g.stroke()});text(s,430,400,96,'#fff')}
+
 // ---- Escenas ----
 function sofa(t){ // busca debajo de los cojines y no hay nada
   const y=1270;g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(540,y+352,430,26,0,0,7);g.fill()
@@ -158,6 +163,32 @@ lista:{s:21.5,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.08);
   [['ANDROID TV',21.5],['Y GOOGLE TV',21.75],['SIN CUENTAS',22.5],['SIN ANUNCIOS',23.5],['SOLO TU WI-FI',24.5]].forEach(([l,s],i)=>{const p=t-s;if(p<0)return
     const a=[600,790,1080,1280,1480][i];save(()=>{const k=mix(1.5,1,out(p/.2));g.globalAlpha=clamp(p/.08);g.translate(540,a);g.scale(k,k);text(l,0,0,i<2?208:190,i<2?'#fff':'#5AD6CE')})})
   save(()=>{g.globalAlpha=at(t,21.5,.3);text('Para tu televisor',540,370,70,'#BFEFEA',{f:'R',w:600})})}},
+// Infrarrojo. vol dibuja el volumen de la tele; señal cambia el número de la captura.
+irtitulo:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.08);head(['¿TU TELE NO','TIENE WI-FI?'],t,.2,'#fff',760,215);head(['USA INFRARROJO'],t,1.1,'#5AD6CE',1170,172);save(()=>{g.globalAlpha=at(t,1.9,.3);text('Tu celular necesita emisor infrarrojo.',540,1320,48,'#BFEFEA',{f:'R',w:600});text('Muchos Xiaomi, Redmi y POCO lo tienen.',540,1390,48,'#BFEFEA',{f:'R',w:600})})}},
+irapunta:{s:0,d(t){grad('#F2FFFD','#CDF1ED');head(['APUNTA CON EL','BORDE DE ARRIBA'],t,.1);tv(()=>homeUI(0))
+  phone('irprueba',null,{dy:290});for(let i=0;i<4;i++){const p=(t*.9+i/4)%1;save(()=>{g.globalAlpha=at(t,.6,.3)*sin(PI*p);g.strokeStyle=T;g.lineWidth=13;g.lineCap='round';g.beginPath();g.arc(540,1216,50+p*250,-PI*.68,-PI*.32);g.stroke()})}
+  save(()=>{const k=back(at(t,1.4,.35));g.translate(540,1640);g.scale(k,k);rr(-430,-92,860,184,60);g.fillStyle=D;g.fill();text('A uno o dos metros',0,-8,66,'#fff',{f:'R',w:700});text('Tele encendida y con sonido',0,58,48,'#BFEFEA',{f:'R',w:500})})}},
+iragrega:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const b=t>=2.7;b?head(['ELIGE','TU MARCA'],t,2.7):head(['TOCA «AGREGAR','POR INFRARROJO»'],t,.1);tv(()=>homeUI(0))
+  const f=()=>{if(b)return tap(t,4.2,760,1817);g.fillStyle=M;g.fillRect(256,752,330,50);text('192.168.1.50',262,790,38,D,{f:'R',w:500,al:'left'});tap(t,1.8,760,1187)};phone(b?'irmarcas':'irlista',f);b?lupa('irmarcas',30,1560,1020,380,1290,at(t,3,.3),f):lupa('irlista',30,1090,1020,360,1290,at(t,.6,.3),f)
+  if(b)save(()=>{g.globalAlpha=at(t,3.4,.3);rr(60,1745,960,110,55);g.fillStyle=D;g.fill();text('¿No está? Toca «No encuentro mi marca»',540,1816,46,'#fff',{f:'R',w:600})})}},
+irprueba:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const b=t>=1.8,sube=t>=5.2;sube?head(['¿SUBIÓ? TOCA','«¡RESPONDIÓ!»'],t,5.2):head(['LA APP PRUEBA','UNA POR UNA'],t,.1)
+  tv(()=>{homeUI(0);vol(sube?.45+.12*out((t-5.2)/.3):.45,sube)});const n=clamp(Math.floor((t-1.8)/.75)+1,1,6)
+  const f=()=>{if(b){senal(n);g.fillStyle='#fff';g.fillRect(50,692,980,38);rr(53,706,974,12,6);g.fillStyle=M;g.fill();rr(53,706,974*n/6,12,6);g.fillStyle=T;g.fill();tap(t,6.4,760,985)}else tap(t,1.2,820,965)}
+  phone(b?'irauto':'irprueba',f);b?lupa('irauto',30,600,1020,480,1240,1,f):lupa('irprueba',30,600,1020,460,1240,at(t,.4,.3),f)}},
+irvuelve:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const v=t>=3.2;head(['SI SE PASÓ,','VUELVE UNA ATRÁS'],t,.1);tv(()=>{homeUI(0);vol(v?.57+.12*out((t-3.2)/.3):.57,v);if(t>1.3&&t<2.6)aviso('No cambió',t,1.4)})
+  const f=()=>{senal(v?5:6);move(t,[[1.2,760,1267],[3,760,1451],[5,760,899]]);[[1.2,1267],[3,1451],[5,899]].forEach(([s,y])=>save(()=>{g.translate(760,y);g.scale(2,2);ripple(0,0,(t-s)/.45)}))}
+  phone('irresp',f);lupa('irresp',30,600,1020,940,985,at(t,.3,.3),f)}},
+irguarda:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const b=t>=2;b?head(['¡YA TIENES','TU CONTROL!'],t,2):head(['PONLE NOMBRE','Y GUÁRDALO'],t,.1);tv(()=>{b?listo('¡Guardado!',t,2):homeUI(0)})
+  const f=()=>b||tap(t,1.5,760,977);phone(b?'ircontrol':'irlisto',f);if(!b)lupa('irlisto',30,440,1020,630,1190,at(t,.3,.3),f)}},
+irarregla:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const a=t<2,b=t>=2&&t<3.8,ok=t>=5;ok?head(['¿FUNCIONÓ?','TOCA «SÍ»'],t,5):a?head(['¿FALLA UN BOTÓN?','ENTRA EN AYUDA'],t,.1,INK,180,132):head(['ELIGE EL QUE FALLA','Y PRUEBA OTRO'],t,2,INK,180,132)
+  tv(()=>{ok?listo('OK funciona',t,5):homeUI(1)});const im=a?'irayuda':b?'irbotones':'irok',f=()=>a?tap(t,1.4,760,653):b?tap(t,3.2,760,457):tap(t,6.4,800,1017)
+  phone(im,f);a?lupa(im,30,560,1020,380,1290,at(t,.4,.3),f):b?lupa(im,30,360,1020,380,1290,1,f):lupa(im,30,700,1020,540,1190,1,f)}},
+irnada:{s:0,d(t){grad('#0B6E6E','#053B3B');lines('#fff',.08);head(['¿NINGUNA','RESPONDE?'],t,.1,'#fff',430,215)
+  ;[['Acércate y repite',''],['Prueba otras marcas','muchas comparten señales'],['Sigue otro día','la app recuerda dónde ibas'],['¿Es Android TV?','conéctala por Wi-Fi']].forEach(([l,m],i)=>{const p=at(t,1+i*1.1,.3);if(p<=0)return;save(()=>{g.globalAlpha=p;g.translate((1-out(p))*120,0);const y=860+i*215;g.beginPath();g.arc(170,y-24,52,0,7);g.fillStyle=T;g.fill();text(i+1,170,y+2,76,'#06302F');text(l,260,m?y-22:y+2,92,'#fff',{al:'left'});if(m)text(m,260,y+40,46,'#BFEFEA',{f:'R',w:500,al:'left'})})})}},
+permiso:{s:0,d(t){grad('#F2FFFD','#CDF1ED');const ok=t>=3.6;head(['ACEPTA DESDE','EL CELULAR'],t,.1);tv(()=>{if(ok)return listo('¡Mouse listo!',t,3.6);const m=t>=1.4,q=t>=2.3
+    text('¿Permitir depuración por USB?',60,120,56,'#fff',{al:'left'});rr(60,180,48,48,8);g.strokeStyle=T;g.lineWidth=6;g.stroke();if(m){g.fillStyle=T;g.fill();g.strokeStyle='#fff';g.beginPath();g.moveTo(70,204);g.lineTo(82,217);g.lineTo(100,191);g.stroke()}
+    text('Permitir siempre',130,220,44,'#fff',{f:'R',w:q?500:700,al:'left'});rr(60,300,270,100,14);g.fillStyle=q?'#fff':'rgba(255,255,255,.14)';g.fill();text('Permitir',195,367,46,q?INK:'#fff',{f:'R',w:700});text('Cancelar',470,367,46,'#8aa5a3',{f:'R',w:600})})
+  const P=[[1.4,540,1903],[2.3,540,2143],[3.4,540,1903]],f=()=>{P.forEach(p=>save(()=>{g.translate(p[1],p[2]);g.scale(2,2);ripple(0,0,(t-p[0])/.45)}));move(t,P)};phone('permiso',f);lupa('permiso',140,1535,800,735,985,at(t,.3,.3),f)}},
 final:{s:25.5,d(t){const u=t-25.7;grad('#FFFFFF','#B4E9E3');lines(T,.12);const a=u-LAND
   if(a>0)for(let i=0;i<22;i++){const p=(a*.33+i*.137)%1,al=clamp(a*1.5)*sin(PI*p);save(()=>{g.globalAlpha=al*.7;heart(70+(i*197)%950+sin(t*1.5+i)*26,1880-p*1800,26+(i*13)%34,i%3?T:'#8FE3DC',sin(t+i)*.3)})}
   if(u>0){save(()=>{g.translate(330,880);g.scale(3.5,3.5);g.translate(-110,-110);player(u,D,-190)})
@@ -172,5 +203,5 @@ function draw(t){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;let i=S.length-1;wh
   if(i&&p<1){una(i-1);const r=out(p)*1150;g.beginPath();g.arc(540,960,r+34,0,7);g.fillStyle=T;g.fill();save(()=>{g.beginPath();g.arc(540,960,r,0,7);g.clip();una(i)})}else una(i)}
 const q=new URLSearchParams(location.search)
 window.ready=(async()=>{const J=await(await fetch('videos.json')).json(),v=J.videos[q.get('v')||'anuncio'];let en=0,n=0
-  S=v.lista.map(k=>{const e={...E[k],en,titular:v.titulares?.[k],n:v.numeros&&!['titulo','final'].includes(k)?++n:0};en+=J.escenas[k].dur;return e})
-  await Promise.all([...['control','espera','hablando','apps','tactil','teclado','lista','codigo','ayuda','gestos',...[1,2,3,4,5,6,7].map(i=>'guia'+i)].map(load),document.fonts.load('900 50px S'),document.fonts.load('600 50px R')]);draw(+q.get('t')||0);return true})()
+  S=v.lista.map(k=>{const e={...E[k],en,titular:v.titulares?.[k],n:v.numeros&&!['titulo','irtitulo','irnada','final'].includes(k)?++n:0};en+=J.escenas[k].dur;return e})
+  await Promise.all([...['control','espera','hablando','apps','tactil','teclado','lista','codigo','ayuda','gestos',...['irlista','irmarcas','irprueba','irauto','irresp','irlisto','ircontrol','irayuda','irbotones','irok','permiso'],...[1,2,3,4,5,6,7].map(i=>'guia'+i)].map(load),document.fonts.load('900 50px S'),document.fonts.load('600 50px R')]);draw(+q.get('t')||0);return true})()

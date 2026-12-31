@@ -45,7 +45,8 @@ private enum class Step { SETTINGS, WHICH, ABOUT, SEVEN, DEVELOPER, USB, CONNECT
     var classic by rememberSaveable { mutableStateOf(false) }   // Android TV antiguo: "Preferencias del dispositivo"
     var presses by rememberSaveable { mutableIntStateOf(0) }
     var help by rememberSaveable { mutableStateOf(false) }
-    val busy = pointer == PointerState.Connecting || pointer == PointerState.AskingOnTv
+    var tried by rememberSaveable { mutableStateOf(false) }   // lo que falló antes de abrir la guía no se muestra
+    val busy = pointer == PointerState.Connecting
     val back = { if (step == Step.SETTINGS || pointer == PointerState.Ready) onClose() else step = Step.entries[step.ordinal - 1] }
     BackHandler(onBack = back)
 
@@ -108,25 +109,25 @@ private enum class Step { SETTINGS, WHICH, ABOUT, SEVEN, DEVELOPER, USB, CONNECT
                     AlsoCalled("Depuración USB", "Depuración ADB", "USB debugging")
                 }
                 Step.CONNECT -> {
-                    Say("Conecta y acepta", "Toca **Conectar**. En el televisor saldrá una pregunta: marca **«Permitir siempre»** y elige **Permitir**.")
+                    Say("Conecta y acepta", "Toca **Conectar**. En el televisor saldrá una pregunta y aquí tendrás las flechas para aceptarla: marca **«Permitir siempre»** y elige **Permitir**.")
                     TvPicture("Pregunta del televisor con la casilla Permitir siempre marcada") { TvQuestion() }
                     Note("El televisor habla de una «computadora»: se refiere a tu celular.")
-                    if (pointer is PointerState.Failed) ErrorCard(pointer.message)
+                    if (tried && pointer is PointerState.Failed) ErrorCard(pointer.message)
                 }
             }
-            TextButton({ help = true }, Modifier.align(Alignment.CenterHorizontally)) {
-                Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Deep)
-                Text("¿No te sale igual?", Modifier.padding(start = 8.dp), color = Deep)
+            Row(Modifier.align(Alignment.CenterHorizontally)) {
+                TextButton({ help = true }) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Deep)
+                    Text("¿No te sale igual?", Modifier.padding(start = 8.dp), color = Deep)
+                }
+                if (step != Step.SETTINGS) TextButton(onClose) { Text("Salir de la guía", color = Deep) }
             }
-        }
-        if (pointer == PointerState.AskingOnTv) Surface(Modifier.fillMaxWidth().padding(bottom = 10.dp), CircleShape, Foam, Deep, border = BorderStroke(2.dp, Turquoise)) {
-            Text("Mira el televisor y acepta", Modifier.padding(14.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         }
         MiniRemote(model) { if (step == Step.SEVEN && presses < 7) presses++ }
         Spacer(Modifier.height(10.dp))
         when (step) {
             Step.WHICH -> {}
-            Step.CONNECT -> MainButton(if (busy) "Conectando…" else "Conectar", Icons.Outlined.Mouse, !busy) { model.startPointer() }
+            Step.CONNECT -> MainButton(if (busy) "Conectando…" else "Conectar", Icons.Outlined.Mouse, !busy) { tried = true; model.startPointer() }
             else -> MainButton("Ya está, siguiente", Icons.AutoMirrored.Outlined.ArrowForward) { step = Step.entries[step.ordinal + 1] }
         }
         if (step == Step.SETTINGS) TextButton({ step = Step.CONNECT }, Modifier.align(Alignment.CenterHorizontally)) { Text("Ya tengo la depuración encendida", color = Deep) }
@@ -174,7 +175,7 @@ private enum class Step { SETTINGS, WHICH, ABOUT, SEVEN, DEVELOPER, USB, CONNECT
 
 private val TvDark = Color(0xFF1F2933)
 
-@Composable private fun TvPicture(description: String, content: @Composable BoxScope.() -> Unit) =
+@Composable internal fun TvPicture(description: String, content: @Composable BoxScope.() -> Unit) =
     Box(
         Modifier.fillMaxWidth().heightIn(min = 186.dp).background(TvDark, RoundedCornerShape(14.dp)).border(BorderStroke(5.dp, OnTurquoise), RoundedCornerShape(14.dp))
             .clearAndSetSemantics { contentDescription = "Dibujo: $description" }.padding(16.dp),
@@ -205,7 +206,7 @@ private val TvDark = Color(0xFF1F2933)
     }
 }
 
-@Composable private fun TvQuestion() = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+@Composable internal fun TvQuestion() = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text("¿Permitir depuración por USB?", color = Color.White, style = MaterialTheme.typography.titleMedium)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.CheckBox, null, tint = Turquoise)

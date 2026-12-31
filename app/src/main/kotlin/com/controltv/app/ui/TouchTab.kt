@@ -56,7 +56,9 @@ import kotlin.math.abs
             }
             if (needsSetup) Surface(onSetup, Modifier.align(Alignment.TopCenter).padding(12.dp), shape = RoundedCornerShape(16.dp), color = Color.White, contentColor = Deep, border = Hairline) {
                 Text(
-                    if (ui.pointer == PointerState.Connecting) "Conectando el mouse…" else "¿Quieres mover una flecha en la pantalla? Toca aquí para activar el mouse.",
+                    if (ui.pointer == PointerState.Connecting) "Conectando el mouse…"
+                    else if ((ui.pointer as? PointerState.Failed)?.unanswered == true) "Falta aceptar el mouse en el televisor. Toca aquí para pedirlo otra vez."
+                    else "¿Quieres mover una flecha en la pantalla? Toca aquí para activar el mouse.",
                     Modifier.padding(14.dp), style = MaterialTheme.typography.labelLarge,
                 )
             }

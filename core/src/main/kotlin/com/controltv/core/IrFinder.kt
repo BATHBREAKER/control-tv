@@ -81,6 +81,13 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
         options = all
     }
 
+    /** Salta a la señal [at] del primer botón. */
+    fun goTo(at: Int) {
+        if (matched || all.isEmpty()) return
+        if (at >= options.size) more()
+        index = at.coerceIn(options.indices)
+    }
+
     fun previous() { if (index > 0) index-- }
 
     /** No se puede comprobar ahora: queda la señal más probable. */

@@ -21,8 +21,10 @@ class IrBook private constructor(private val brands: Map<String, List<Candidate>
         brands[brand]?.let { own ->
             return own + near.flatMapIndexed { i, name -> brands[name].orEmpty().map { Candidate(it.remote, it.weight, i + 1, name) } }
         }
-        return near.flatMapIndexed { tier, name -> brands[name].orEmpty().map { Candidate(it.remote, it.weight, tier, name) } } +
-            brands.filterKeys { it !in near }.values.flatten().map { Candidate(it.remote, it.weight, near.size, it.brand) }
+        val seen = confirmed[brand]
+        fun tier(from: Candidate, usual: Int) = if (seen != null && from.remote.buttons["VOLUME_UP"]?.text == seen) 0 else usual + 1
+        return near.flatMapIndexed { i, name -> brands[name].orEmpty().map { Candidate(it.remote, it.weight, tier(it, i), name) } } +
+            brands.filterKeys { it !in near }.values.flatten().map { Candidate(it.remote, it.weight, tier(it, near.size), it.brand) }
     }
 
     /**
@@ -58,6 +60,9 @@ class IrBook private constructor(private val brands: Map<String, List<Candidate>
             "Diggio" to emptyList(), "Innova" to emptyList(), "Tekno" to emptyList(), "StarGold" to emptyList(),
             "Blaupunkt" to listOf("KTC"), "KTC" to listOf("Blaupunkt"),
         )
+
+        /** La señal de subir volumen que ya obedeció un televisor real de esa marca. */
+        private val confirmed = mapOf("Riviera" to "NEC 40 1a")
 
         fun read(input: InputStream): IrBook = GZIPInputStream(input).bufferedReader().useLines { lines ->
             val signals = ArrayList<IrSignal?>()

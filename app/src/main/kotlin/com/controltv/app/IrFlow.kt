@@ -28,6 +28,11 @@ class IrFlow(
     private var remote: IrRemote? = null
     private var auto: Job? = null
 
+    /** Hasta qué señal se llegó con cada marca. Otra versión de la app puede ordenarlas distinto: ahí se empieza de nuevo. */
+    private val progress = context.getSharedPreferences("infrarrojo", Context.MODE_PRIVATE)
+    private val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    private fun mark(brand: String?) = "$version/${brand.orEmpty()}"
+
     private val test get() = state.value.screen as? Screen.IrTest
     private fun say(text: String) = state.update { it.copy(notice = text) }
     private fun change(edit: (Screen.IrTest) -> Screen.IrTest) = state.update { s -> (s.screen as? Screen.IrTest)?.let { s.copy(screen = edit(it)) } ?: s }
@@ -48,7 +53,7 @@ class IrFlow(
         scope.launch {
             val (made, near) = withContext(Dispatchers.Default) { IrFinder(infrared.book.candidates(brand)) to brand?.let(infrared.book::startsWith) }
             finder = made
-            change { it.copy(startsWith = near) }
+            change { it.copy(startsWith = near, resume = progress.getInt(mark(brand), 0)) }
             show(sent = false)
         }
     }
@@ -67,9 +72,20 @@ class IrFlow(
 
     /** Envía la señal que se está probando. */
     fun send() {
-        val signal = finder?.signal ?: return
+        val now = finder ?: return
+        val signal = now.signal ?: return
+        // Solo cuenta la búsqueda larga, la del volumen.
+        if (!now.matched && now.button == "VOLUME_UP" && now.index > progress.getInt(mark(test?.brand), 0)) progress.edit().putInt(mark(test?.brand), now.index).apply()
         scope.launch(sendOrder) { runCatching { infrared.send(signal.wave()) }.onFailure { say("El celular no pudo enviar la señal.") } }
         show(sent = true)
+    }
+
+    /** Vuelve a la señal donde se dejó otro día. */
+    fun resume() {
+        stop()
+        finder?.goTo(test?.resume ?: return)
+        change { it.copy(resume = 0) }
+        show(sent = false)
     }
 
     fun yes() {
@@ -83,7 +99,11 @@ class IrFlow(
 
     fun no() {
         stop()
-        if (finder?.no() == true) send() else show(sent = false)
+        val now = finder ?: return
+        val last = !now.matched && now.button == "VOLUME_UP" && now.untried == 0
+        if (now.no()) return send()
+        if (last) progress.edit().remove(mark(test?.brand)).apply()   // se probaron todas
+        show(sent = false)
     }
 
     /** Sigue con las señales menos comunes. */
@@ -137,6 +157,7 @@ class IrFlow(
         val keys = Credentials(remote?.save() ?: return, null, false)
         val tv = screen.replacing?.copy(credentials = keys, pin = screen.brand.orEmpty())
             ?: Tv("ir-" + System.currentTimeMillis(), name.trim().take(60).ifEmpty { screen.brand ?: "Televisor" }, "", screen.brand.orEmpty(), brand = Brand.INFRARED, credentials = keys)
+        progress.edit().remove(mark(screen.brand)).apply()
         onSaved(tv)
     }
 }

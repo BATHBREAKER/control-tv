@@ -90,6 +90,7 @@ private val topics = listOf(
         "Apunta al televisor con el **borde de arriba** del celular y envía la señal.",
         "Responde si **subió el volumen**. Si no, prueba la siguiente hasta que obedezca.",
         "Ponle un nombre y **guárdalo**.",
+        "¿Dudas mientras pruebas? Toca **«¿Cómo se hace?»** en esa misma pantalla.",
     ), note = "¿No ves «Agregar por infrarrojo»? Tu celular no tiene emisor. Muchos Xiaomi, Redmi y POCO lo tienen; los Samsung actuales y los Pixel, no. Si tu televisor es Android TV o Google TV, el Wi-Fi hace más cosas."),
     Topic("Escribir y dictar", "Búsquedas sin sufrir con las flechas", Icons.Outlined.Keyboard, listOf(
         "En el televisor, entra en el lugar donde quieres **escribir**.",
@@ -106,6 +107,28 @@ private val topics = listOf(
 )
 
 private val infraredTopics = listOf(
+    Topic("Agregar mi televisor", "Paso a paso, unos minutos", Icons.Outlined.Search, listOf(
+        "**Enciende el televisor** y ponle algo con sonido. Quita la funda del celular si tapa el borde de arriba.",
+        "Ponte a **uno o dos metros**. Apunta con el **borde de arriba** del celular a la parte de abajo del televisor.",
+        "En la lista de televisores, toca **Agregar por infrarrojo** y elige la **marca**.",
+        "Toca **Probar todas sin tocar nada** y mira la tele. La app envía una señal cada segundo y medio.",
+        "Apenas suba el volumen, toca **¡Respondió!**. Como va rápido, puede haberse pasado: toca **Repetir esta señal** y, si no sube, **Volver a la anterior**.",
+        "Cuando suba otra vez, toca **Sí**. La app te pregunta por unos botones más.",
+        "Ponle un nombre y toca **Guardar**. No tendrás que repetirlo.",
+    ), note = "Cada marca usa sus propias señales y a veces varias. Por eso hay que probar: el televisor no puede decirle al celular cuál entiende."),
+    Topic("Ninguna señal sirvió", "Qué hacer, en orden", Icons.Outlined.Autorenew, listOf(
+        "Comprueba que el celular envía: abre la **cámara de otro celular**, apunta al borde de arriba del tuyo y envía una señal. En muchas cámaras se ve una luz.",
+        "Repite **más cerca** y sin sol directo sobre el televisor.",
+        "Toca **Probar señales de otras marcas**: muchas marcas usan piezas de otro fabricante.",
+        "Si tampoco, toca **Probar las que faltan**. Tarda unos 17 minutos, pero puedes **salir y seguir después** donde ibas.",
+        "¿Tu televisor es Android TV o Google TV? Conéctalo por **Wi-Fi**: es más fácil y hace más cosas.",
+    ), note = "Puede que el código de tu televisor no esté en la app. También hay controles que no usan infrarrojo, sino Bluetooth. Si tienes un archivo .ir de tu control, ábrelo desde la lista de marcas."),
+    Topic("Un botón no funciona", "Si casi todo lo demás sí", Icons.Outlined.Build, listOf(
+        "Abre tu televisor en la app y entra en **Ayuda → Arreglar un botón**.",
+        "Elige el botón que falla. Por ejemplo, **OK**.",
+        "Para OK, Atrás y las flechas, abre antes un **menú** en el televisor. Ahí mismo tienes flechas para moverte.",
+        "Toca **Enviar** y mira la tele. Si hizo lo que debía, toca **Sí, guardar**. Si no, toca **No** y envía la siguiente.",
+    ), note = "Los demás botones no cambian. Si fallan muchos a la vez, usa mejor «Probar otro control»."),
     Topic("Usar el infrarrojo", "Igual que el control original", Icons.Outlined.SettingsRemote, listOf(
         "Apunta al televisor con el **borde de arriba** del celular.",
         "Quédate a menos de **cinco metros**, sin nada en medio.",
@@ -168,9 +191,9 @@ private fun topicsFor(brand: Brand): List<Topic> {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (topic == null) {
                 Header("Cómo funciona", "Manual", onClose)
-                topics.forEachIndexed { i, it -> TopicRow(it) { chosen = i } }
                 if (onFix != null) SoftButton("Arreglar un botón", Icons.Outlined.Build, onClick = onFix)
                 if (onRetry != null) SoftButton("Probar otro control", Icons.Outlined.Autorenew, onClick = onRetry)
+                topics.forEachIndexed { i, it -> TopicRow(it) { chosen = i } }
             } else {
                 Header(topic.title, topic.detail) { chosen = null }
                 topic.steps.forEachIndexed { i, step ->

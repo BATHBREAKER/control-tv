@@ -10,7 +10,7 @@ App Android para controlar por Wi-Fi cualquier Android TV / Google TV: botones, 
 - Volumen, silencio, encendido, flechas, Inicio, Atrás y reproducción.
 - En español, sin cuentas, sin anuncios y sin instalar una app en el TV.
 
-**Fuera de alcance:** control fuera de casa, duplicar pantalla. Hoy solo funciona con Android TV / Google TV; LG, Samsung y VIDAA están en la fase 4.
+**Fuera de alcance:** control fuera de casa, duplicar pantalla. Lo comprobado por Wi-Fi es Android TV / Google TV; LG, Samsung, VIDAA e infrarrojo están en la fase 4.
 
 ## Cómo funciona
 
@@ -64,7 +64,7 @@ Marcado = comprobado en el Blaupunkt o en el Xiaomi.
 - [x] Hablarle a YouTube desde el micrófono del celular (TV real)
 - [ ] Abrir apps y cambiar canales: hechos y probados con el TV simulado; falta confirmar cada botón en un TV real
 - [x] Manual dentro de la app, con gestos animados
-- [x] Manual en PDF (`docs/Manual-ControlTV.pdf`, se genera con `tools/manual/hacer.sh`)
+- [x] Manual en PDF (`docs/Manual-ControlTV.pdf` y `docs/Guia-Infrarrojo.pdf`, se generan con `tools/manual/hacer.sh`)
 - [x] Videos: anuncio, voz y tutorial (`videos/`, se generan con `tools/video/hacer.mjs`)
 
 ### Fase 2: más televisores
@@ -88,4 +88,21 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [ ] Comprobar VIDAA y un Riviera con Google TV en televisores reales
 - [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
 - [x] Infrarrojo, solo para televisores y en celulares con emisor: marcas, prueba de señales, archivos `.ir` (emisor simulado). Diseño en `docs/superpowers/specs/2026-12-30-infrarrojo-tv-design.md`
-- [ ] Comprobar el infrarrojo con un celular y televisores reales, empezando por Indurama y Riviera
+- [x] Infrarrojo en televisores reales: LG y Riviera (en el Riviera hubo que corregir OK con «Arreglar un botón»)
+- [ ] Infrarrojo en Indurama
+- [ ] Riviera con Android TV: anotar modelo y qué señal de OK sirvió, para ponerla primero
+
+### Fase 5: que cualquiera pueda usarlo (1.6.0)
+- [x] Mouse: la app revisa primero si la depuración ya está encendida y solo entonces muestra la guía de 7 pasos (TV simulado)
+- [x] Permiso del mouse con flechas en la misma pantalla. Sale solo en la pestaña Táctil; si nadie acepta en 2 minutos, se pide otra vez con un toque (TV simulado)
+- [ ] Repetir ese permiso en un televisor real
+- [x] Infrarrojo: ayuda dentro de la prueba, y seguir otro día donde se dejó
+- [x] Guía de infrarrojo en PDF (`docs/Guia-Infrarrojo.pdf`), capítulo en el manual y video (`videos/ControlTV-infrarrojo.mp4`)
+
+### Siguiente, en este orden
+1. **Blaupunkt por infrarrojo.** No obedeció ninguna señal del banco. Leer desde el propio televisor (por red, solo lectura) qué código llega al apretar cada botón del control original. Si no llega nada, ese control es Bluetooth o el receptor no lo reconoce.
+2. **LG por Wi-Fi.** El LG de prueba no aparece en la red. Falta su modelo: si es anterior a 2014 usa otro sistema (NetCast) que habría que agregar.
+3. **Compartir un control encontrado.** Guardar el control que ya funciona como archivo `.ir`, para pasarlo a otro celular sin repetir la búsqueda.
+4. **Aprender de lo que funciona.** Poner primero las señales confirmadas por marca. Ya se hace con Riviera; hoy se anotan a mano y la app no envía datos a nadie.
+5. **Números y apps** en «Arreglar un botón».
+6. **Antes de Google Play:** revisar el origen de los códigos infrarrojos (`docs/LICENCIAS.md`) y actualizar ficha y capturas.

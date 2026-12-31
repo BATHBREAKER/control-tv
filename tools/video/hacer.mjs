@@ -1,4 +1,4 @@
-// Graba un video: node hacer.mjs <anuncio|voz|tutorial> <carpeta de trabajo> <salida.mp4 | t1,t2,...>  (con tiempos solo saca esas imágenes)
+// Graba un video: node hacer.mjs <anuncio|voz|tutorial|infrarrojo> <carpeta de trabajo> <salida.mp4 | t1,t2,...>  (con tiempos solo saca esas imágenes)
 import http from 'http';import fs from 'fs';import path from 'path';import {spawn,execFileSync} from 'child_process'
 const dir=import.meta.dirname,V=process.argv[2],work=path.resolve(process.argv[3]),arg=process.argv[4],only=arg.endsWith('.mp4')?null:arg.split(',').map(Number),FPS=30,N=6
 const J=JSON.parse(fs.readFileSync(dir+'/videos.json','utf8')),END=J.videos[V].lista.reduce((s,k)=>s+J.escenas[k].dur,0)

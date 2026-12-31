@@ -16,7 +16,7 @@ import javax.net.ssl.SSLEngine
 import kotlin.concurrent.thread
 
 /**
- * Televisor simulado para probar la app sin un TV: `FakeTv <carpeta> [novoz]`. Si existe `<carpeta>/olvido`, rechaza al celular. Escribe en pantalla cada botón, enlace y
+ * Televisor simulado para probar la app sin un TV: `FakeTv <carpeta> [novoz]`. Si existe `<carpeta>/depuracion`, acepta el mouse después de recibir un OK; con `<carpeta>/conocido`, sin preguntar. Si existe `<carpeta>/olvido`, rechaza al celular. Escribe en pantalla cada botón, enlace y
  * audio que recibe, y guarda la voz en `voz.pcm`. No la ejecuta Gradle.
  */
 object FakeTv {
@@ -28,6 +28,7 @@ object FakeTv {
         val voice = args.getOrNull(1) != "novoz"
         val identity = Identity.loadOrCreate(folder)
         thread { serve(TvTls.PAIRING_PORT, identity) { pair(it, identity) } }
+        thread { debugging(folder) }
         serve(TvTls.REMOTE_PORT, identity) { control(it, voice, File(folder, "voz.pcm")) }
     }
 
@@ -56,6 +57,52 @@ object FakeTv {
         while (true) {
             val socket = server.accept() as SSLSocket
             thread { runCatching { socket.use(talk) } }
+        }
+    }
+
+    @Volatile private var okays = 0
+
+    /** Lo justo de ADB para que la app crea que tiene mouse: contesta que sí a todo. */
+    private fun debugging(folder: File) {
+        var server: java.net.ServerSocket? = null
+        thread { while (true) { val on = File(folder, "depuracion").exists(); if (!on) { server?.close(); server = null } else if (server == null) server = java.net.ServerSocket(Adb.PORT); Thread.sleep(200) } }
+        while (true) {
+            val socket = runCatching { server?.accept() }.getOrNull() ?: run { Thread.sleep(200); null } ?: continue
+            thread { runCatching { socket.use { adb(it, folder) } } }
+        }
+    }
+
+    private fun adb(socket: Socket, folder: File) {
+        val input = java.io.DataInputStream(socket.getInputStream())
+        fun word(text: String) = java.nio.ByteBuffer.wrap(text.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+        fun send(command: String, a: Int, b: Int, data: ByteArray = ByteArray(0)) = socket.getOutputStream().write(
+            java.nio.ByteBuffer.allocate(24 + data.size).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(word(command)).putInt(a).putInt(b).putInt(data.size)
+                .putInt(data.sumOf { it.toInt() and 0xff }).putInt(word(command).inv()).put(data).array(),
+        )
+        while (true) {
+            val head = java.nio.ByteBuffer.wrap(ByteArray(24).also(input::readFully)).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val from = head.getInt(4)
+            val data = ByteArray(head.getInt(12)).also(input::readFully)
+            when (head.getInt(0)) {
+                word("CNXN") -> send("AUTH", 1, 0, ByteArray(20))
+                word("AUTH") -> if (from == 3) {
+                    log("mouse: esperando OK")
+                    val before = okays
+                    while (okays == before) Thread.sleep(50)
+                    log("mouse: permitido")
+                    send("CNXN", 0x01000000, 4096)
+                } else if (File(folder, "conocido").exists()) send("CNXN", 0x01000000, 4096) else send("AUTH", 1, 0, ByteArray(20))
+                word("OPEN") -> {
+                    send("OKAY", from, from)
+                    val service = data.toString(Charsets.UTF_8)
+                    if (service.startsWith("shell:wc")) { send("WRTE", from, from, "0".toByteArray()); send("CLSE", from, from) }
+                    if (service.startsWith("localabstract:")) send("WRTE", from, from, ByteArray(1))
+                }
+                word("WRTE") -> {
+                    send("OKAY", head.getInt(8), from)
+                    if (data.size >= 8 && String(data, 0, 4) == "DONE") send("WRTE", head.getInt(8), from, "OKAY".toByteArray() + ByteArray(4))
+                }
+            }
         }
     }
 
@@ -110,6 +157,7 @@ object FakeTv {
                 got.has(10) -> {
                     val code = got.nested(10).int(1)
                     log("tecla ${names[code] ?: code}")
+                    if (code == Key.OK.code) okays++
                     if (code == Key.SEARCH.code) { Thread.sleep(700); heard.reset(); socket.reply(Wire.bytes(30, Wire.message(Wire.int(1, 5), Wire.string(2, "asistente")))) }
                 }
                 got.has(30) -> log("voz: empieza ${got.nested(30).int(1)}")

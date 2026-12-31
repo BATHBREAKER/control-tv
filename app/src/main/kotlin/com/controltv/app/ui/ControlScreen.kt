@@ -73,7 +73,9 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
 @Composable fun ControlScreen(ui: UiState, screen: Screen.Control, model: AppModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.REMOTE) }
     var setup by rememberSaveable { mutableStateOf(false) }
-    if (setup) return PointerSetup(ui.pointer, model) { setup = false }
+    // El permiso solo se puede aceptar con flechas, y la pestaña Táctil no tiene.
+    LaunchedEffect(ui.pointer, tab) { if (tab == Tab.TOUCH && ui.pointer == PointerState.AskingOnTv) setup = true }
+    if (setup) return MouseSetup(ui.pointer, model) { setup = false; if (tab == Tab.TOUCH && ui.pointer == PointerState.AskingOnTv) tab = Tab.REMOTE }
     val infrared = screen.tv.brand == Brand.INFRARED
     val buttons = remember(screen.tv) { if (infrared) IrRemote.load(screen.tv.credentials?.secret.orEmpty()).available else null }
     val tabs = Tab.entries.filter { !infrared || (it != Tab.TYPE && (it != Tab.TOUCH || arrows.all { a -> a.name in buttons.orEmpty() })) }
@@ -89,7 +91,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
                     Box(Modifier.size(8.dp).background(if (ready) Turquoise else MaterialTheme.colorScheme.error, CircleShape))
                     Text(
                         when (screen.link) {
-                            Link.READY -> if (infrared) "Infrarrojo: apunta al televisor" else "Conectado"
+                            Link.READY -> if (infrared) "Infrarrojo: apunta al televisor" else if (ui.pointer == PointerState.AskingOnTv) "La tele pide permiso para el mouse" else "Conectado"
                             Link.CONNECTING -> "Conectando…"
                             Link.RETRYING -> "Sin respuesta. Reintentando…"
                         },
@@ -125,22 +127,27 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
     }
 }
 
+/** El círculo de flechas con OK. */
+@Composable fun ArrowPad(model: AppModel, modifier: Modifier = Modifier) {
+    Box(modifier.size(264.dp).shadow(18.dp, CircleShape, ambientColor = Deep, spotColor = Deep).background(Color.White, CircleShape).border(Hairline, CircleShape)) {
+        Box(Modifier.size(156.dp).align(Alignment.Center).border(BorderStroke(1.5.dp, Mist), CircleShape))
+        HorizontalDivider(Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 1.5.dp, Mist)
+        val arrow = Modifier.size(82.dp)
+        PressButton("Arriba", Icons.Outlined.KeyboardArrowUp, arrow.align(Alignment.TopCenter), Color.Transparent, repeat = true, key = "UP") { model.press(Key.UP) }
+        PressButton("Abajo", Icons.Outlined.KeyboardArrowDown, arrow.align(Alignment.BottomCenter), Color.Transparent, repeat = true, key = "DOWN") { model.press(Key.DOWN) }
+        PressButton("Izquierda", Icons.AutoMirrored.Outlined.KeyboardArrowLeft, arrow.align(Alignment.CenterStart), Color.Transparent, repeat = true, key = "LEFT") { model.press(Key.LEFT) }
+        PressButton("Derecha", Icons.AutoMirrored.Outlined.KeyboardArrowRight, arrow.align(Alignment.CenterEnd), Color.Transparent, repeat = true, key = "RIGHT") { model.press(Key.RIGHT) }
+        PressButton("OK", null, Modifier.size(88.dp).align(Alignment.Center), Turquoise, CircleShape, label = "OK", big = true, key = "OK") { model.press(Key.OK) }
+    }
+}
+
 @Composable private fun RemotePad(ui: UiState, brand: Brand, model: AppModel) {
     var numbers by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.padding(bottom = 8.dp).size(264.dp).shadow(18.dp, CircleShape, ambientColor = Deep, spotColor = Deep).background(Color.White, CircleShape).border(Hairline, CircleShape)) {
-            Box(Modifier.size(156.dp).align(Alignment.Center).border(BorderStroke(1.5.dp, Mist), CircleShape))
-            HorizontalDivider(Modifier.align(Alignment.Center).padding(horizontal = 18.dp), 1.5.dp, Mist)
-            val arrow = Modifier.size(82.dp)
-            PressButton("Arriba", Icons.Outlined.KeyboardArrowUp, arrow.align(Alignment.TopCenter), Color.Transparent, repeat = true, key = "UP") { model.press(Key.UP) }
-            PressButton("Abajo", Icons.Outlined.KeyboardArrowDown, arrow.align(Alignment.BottomCenter), Color.Transparent, repeat = true, key = "DOWN") { model.press(Key.DOWN) }
-            PressButton("Izquierda", Icons.AutoMirrored.Outlined.KeyboardArrowLeft, arrow.align(Alignment.CenterStart), Color.Transparent, repeat = true, key = "LEFT") { model.press(Key.LEFT) }
-            PressButton("Derecha", Icons.AutoMirrored.Outlined.KeyboardArrowRight, arrow.align(Alignment.CenterEnd), Color.Transparent, repeat = true, key = "RIGHT") { model.press(Key.RIGHT) }
-            PressButton("OK", null, Modifier.size(88.dp).align(Alignment.Center), Turquoise, CircleShape, label = "OK", big = true, key = "OK") { model.press(Key.OK) }
-        }
+        ArrowPad(model, Modifier.padding(bottom = 8.dp))
         if (Feature.VOICE in brand.features) TalkButton(ui.talking, ui.tvListening, model)
         NavKeys(model)
         VolumeKeys(ui, model)

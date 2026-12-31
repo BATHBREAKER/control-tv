@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Stop
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.controltv.app.AppModel
 import com.controltv.app.IrStep
 import com.controltv.app.Screen
+import com.controltv.core.Brand
 import java.text.Normalizer
 
 /** Las que más se buscan, primero. */
@@ -38,6 +41,8 @@ private val common = listOf("Samsung", "LG", "Sony", "Riviera", "Indurama", "His
 private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).filter(Char::isLetterOrDigit)
 
 @Composable fun IrBrandsScreen(screen: Screen.IrBrands, model: AppModel) {
+    var help by rememberSaveable { mutableStateOf(false) }
+    if (help) return Manual(null, Brand.INFRARED, onClose = { help = false })
     BackHandler { model.showTvs() }
     var query by rememberSaveable { mutableStateOf("") }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file -> if (file != null) model.ir.open(file) }
@@ -51,6 +56,7 @@ private fun plain(text: String) = Normalizer.normalize(text.lowercase(), Normali
         Column(Modifier.padding(top = 24.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Header("Marca del televisor", "Infrarrojo") { model.showTvs() }
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(24.dp), leadingIcon = { Icon(Icons.Outlined.Search, null) }, placeholder = { Text("Busca la marca", color = Muted) })
+            HowTo { help = true }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (names == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(color = Turquoise) } }
@@ -84,7 +90,15 @@ private val questions = mapOf(
     "POWER" to Question("Apagar", "¿Se apagó el televisor?"),
 )
 
+/** Lleva al manual del infrarrojo sin perder lo que se estaba haciendo. */
+@Composable private fun HowTo(onClick: () -> Unit) = TextButton(onClick, Modifier.fillMaxWidth()) {
+    Icon(Icons.AutoMirrored.Outlined.HelpOutline, null, Modifier.size(20.dp), tint = Deep)
+    Text("¿Cómo se hace?", Modifier.padding(start = 8.dp), color = Deep)
+}
+
 @Composable fun IrTestScreen(screen: Screen.IrTest, model: AppModel) {
+    var help by rememberSaveable { mutableStateOf(false) }
+    if (help) return Manual(null, Brand.INFRARED, onClose = { help = false })
     val leave = { screen.replacing?.let(model::open) ?: model.ir.chooseBrand() }
     BackHandler(onBack = leave)
     val view = LocalView.current
@@ -110,6 +124,7 @@ private val questions = mapOf(
                 MainButton("Guardar", Icons.Outlined.Check) { model.ir.save(name) }
             }
         }
+        if (screen.step == IrStep.NOTHING || screen.step == IrStep.TESTING && !screen.auto) HowTo { help = true }
     }
 }
 
@@ -119,7 +134,10 @@ private val questions = mapOf(
     val question = questions[screen.button] ?: return
     if (!screen.matched) {
         screen.startsWith?.let { near ->
-            Tip("No hay códigos publicados de ${screen.brand}. Se prueban " + (if (near.isEmpty()) "los más comunes de todas las marcas." else "primero los de ${near.joinToString(" y ")}, y después los más comunes.") + " Puede que ninguno sirva.")
+            val order = if (screen.brand == "Riviera") "Se prueba primero el que funcionó en un Riviera real, después los de ${near.joinToString(" y ")} y al final los más comunes."
+                else if (near.isEmpty()) "Se prueban los más comunes de todas las marcas."
+                else "Se prueban primero los de ${near.joinToString(" y ")}, y después los más comunes."
+            Tip("No hay códigos publicados de ${screen.brand}. $order Puede que ninguno sirva.")
         }
         Text("Enciende el televisor, ponle algo de sonido y apúntale con el borde de arriba del celular, a uno o dos metros.", style = MaterialTheme.typography.bodyLarge)
     }
@@ -134,6 +152,7 @@ private val questions = mapOf(
     }
     if (!screen.sent) {
         MainButton("Enviar «${question.action}»", Icons.AutoMirrored.Outlined.Send) { model.ir.send() }
+        if (screen.resume > 0) SoftButton("Seguir desde la señal ${screen.resume + 1}", Icons.Outlined.History) { model.ir.resume() }
         if (!screen.matched && screen.total > 5) SoftButton("Probar todas sin tocar nada", Icons.Outlined.Autorenew) { model.ir.tryAlone() }
         if (screen.untried > 0) SoftButton("Ya probé estas: ir a las otras ${screen.untried}", Icons.Outlined.Search, outlined = true) { model.ir.more() }
     } else {

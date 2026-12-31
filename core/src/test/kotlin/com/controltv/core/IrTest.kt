@@ -154,6 +154,15 @@ class IrTest {
         assertTrue(finder.found); assertEquals(0, finder.untried)
     }
 
+    @Test fun goesBackToWhereItWas() {
+        fun finder() = IrFinder((1..200).map { candidate(remote("VOLUME_UP" to it)) })
+        assertEquals(40, finder().also { it.goTo(40) }.index)
+        val far = finder().also { it.goTo(170) }
+        assertEquals(170, far.index); assertEquals(200, far.options.size); assertEquals(171, far.code())
+        assertEquals(199, finder().also { it.goTo(9999) }.index)
+        IrFinder(emptyList()).goTo(3)
+    }
+
     /** Un control sin «subir volumen» se prueba por otro botón. */
     @Test fun remotesWithoutVolumeAreTriedToo() {
         val finder = IrFinder(listOf(candidate(remote("VOLUME_UP" to 1, "MUTE" to 2)), candidate(remote("MUTE" to 3, "OK" to 4))))
@@ -179,6 +188,14 @@ class IrTest {
         assertNull(book.startsWith("RCA")); assertEquals(listOf("RCA"), book.startsWith("Indurama"))
         assertEquals(1, IrFinder(book.candidates("Indurama")).code())   // primero la emparentada
         assertEquals(2, IrFinder(book.candidates(null)).code())         // sin marca, la que usan más marcas
+    }
+
+    /** Lo que ya funcionó en un televisor real de la marca va antes que las suposiciones. */
+    @Test fun whatWorkedOnARealTvGoesFirst() {
+        val real = IrRemote(mapOf("VOLUME_UP" to IrSignal.parse("NEC 40 1a")!!))
+        val text = IrBook.write(mapOf("Hisense" to listOf(remote("VOLUME_UP" to 1)), "RCA" to listOf(remote("VOLUME_UP" to 2)), "Otra" to listOf(real)))
+        val book = IrBook.read(ByteArrayInputStream(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(text.toByteArray()) } }.toByteArray()))
+        assertEquals(listOf("NEC 40 1a", "NEC 1 1", "NEC 1 2"), IrFinder(book.candidates("Riviera")).options.map { it.text })
     }
 
     /** KTC fabrica televisores Blaupunkt: primero los códigos propios y después los del fabricante. */

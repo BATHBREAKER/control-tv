@@ -107,7 +107,7 @@ import kotlinx.coroutines.delay
     var forgetting by remember { mutableStateOf<Tv?>(null) }
     var about by rememberSaveable { mutableStateOf(false) }
     var manual by rememberSaveable { mutableStateOf(false) }
-    if (manual) return Manual(onSetup = null) { manual = false }
+    if (manual) return Manual(onSetup = null, onClose = { manual = false })
     val fresh = ui.found.filter { found -> ui.saved.none { it.id == found.id } }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

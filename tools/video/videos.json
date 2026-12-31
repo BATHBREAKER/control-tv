@@ -13,12 +13,22 @@
   "guia":     {"dur": 8, "teclas": [0.5, 7, 1]},
   "ayuda":    {"dur": 3.5, "toque": [1.6]},
   "lista":    {"dur": 4, "golpe": [0, 0.25, 1, 2, 3]},
+  "irtitulo": {"dur": 4.5, "golpe": [0.2, 1.1]},
+  "irapunta": {"dur": 5, "pop": [1.4]},
+  "iragrega": {"dur": 5.5, "toque": [1.8, 4.2]},
+  "irprueba": {"dur": 7.5, "toque": [1.2, 6.4], "teclas": [1.8, 6, 0.75], "pop": [5.2]},
+  "irvuelve": {"dur": 6, "toque": [1.2, 3, 5], "pop": [3.2]},
+  "irguarda": {"dur": 4, "toque": [1.5], "pop": [2]},
+  "irarregla": {"dur": 7.5, "toque": [1.4, 3.2, 6.4], "pop": [5]},
+  "irnada":   {"dur": 7, "golpe": [0.1], "pop": [1, 2.1, 3.2, 4.3]},
+  "permiso":  {"dur": 5, "toque": [1.4, 2.3, 3.4], "pop": [3.6]},
   "final":    {"dur": 5.5}
  },
  "videos": {
   "anuncio":  {"fiesta": 5, "lista": ["sofa", "intro", "botones", "mouse", "escribir", "voz", "apps", "lista", "final"]},
   "voz":      {"fiesta": 3.5, "lista": ["letras", "voz", "final"]},
-  "tutorial": {"fiesta": 0, "numeros": true, "lista": ["titulo", "conecta", "botones", "voz", "apps", "guia", "mouse", "escribir", "ayuda", "final"],
-   "titulares": {"botones": ["EL CÍRCULO MUEVE,", "OK ABRE"], "voz": ["TOCA EL MICRÓFONO", "DE YOUTUBE Y HABLA"], "apps": ["BAJA Y ABRE", "TUS APPS"], "mouse": ["UN DEDO MUEVE,", "UN TOQUE ABRE"]}}
+  "tutorial": {"fiesta": 0, "numeros": true, "lista": ["titulo", "conecta", "botones", "voz", "apps", "guia", "permiso", "mouse", "escribir", "ayuda", "final"],
+   "titulares": {"botones": ["EL CÍRCULO MUEVE,", "OK ABRE"], "voz": ["TOCA EL MICRÓFONO", "DE YOUTUBE Y HABLA"], "apps": ["BAJA Y ABRE", "TUS APPS"], "mouse": ["UN DEDO MUEVE,", "UN TOQUE ABRE"]}},
+  "infrarrojo": {"fiesta": 0, "numeros": true, "lista": ["irtitulo", "irapunta", "iragrega", "irprueba", "irvuelve", "irguarda", "irarregla", "irnada", "final"]}
  }
 }

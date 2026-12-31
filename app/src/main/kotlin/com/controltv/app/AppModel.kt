@@ -68,7 +68,8 @@ sealed interface PointerState {
     /** El TV está preguntando si permite la depuración. */
     data object AskingOnTv : PointerState
     data object Ready : PointerState
-    data class Failed(val message: String) : PointerState
+    /** [unanswered]: el TV preguntó y nadie aceptó. */
+    data class Failed(val message: String, val unanswered: Boolean = false) : PointerState
 }
 
 sealed interface Screen {
@@ -77,11 +78,11 @@ sealed interface Screen {
     data class Control(val tv: Tv, val link: Link) : Screen
     /** Marcas con control infrarrojo; null mientras se leen. */
     data class IrBrands(val names: List<String>? = null) : Screen
-    /** Prueba de señales. [sent]: ya se envió la actual y falta saber si funcionó. [startsWith]: marcas por las que se empieza si [brand] no tiene códigos. [untried]: señales menos comunes que faltan. */
+    /** Prueba de señales. [sent]: ya se envió la actual y falta saber si funcionó. [startsWith]: marcas por las que se empieza si [brand] no tiene códigos. [untried]: señales menos comunes que faltan. [resume]: hasta dónde se llegó otro día. */
     data class IrTest(
         val brand: String?, val replacing: Tv?, val startsWith: List<String>?, val step: IrStep = IrStep.LOADING, val button: String? = null,
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
-        val untried: Int = 0,
+        val untried: Int = 0, val resume: Int = 0,
     ) : Screen
     /** Arreglar un botón. [button] null: falta elegirlo; [total] null: buscando señales. */
     data class IrFix(val tv: Tv, val button: String? = null, val index: Int = 0, val total: Int? = null, val sent: Boolean = false) : Screen
@@ -459,7 +460,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val job = coroutineContext[Job]
             val result = withContext(io) {
                 runCatching {
-                    val adb = Adb.connect(tv.host, identity, "ControlTV@${phoneName.filter(Char::isLetterOrDigit)}") {
+                    val adb = Adb.connect(tv.host, identity, "ControlTV@${phoneName.filter(Char::isLetterOrDigit)}", approvalMs = 120_000) {
                         if (job?.isActive == true) state.update { it.copy(pointer = PointerState.AskingOnTv) }
                     }
                     val jar = getApplication<Application>().assets.open("scrcpy-server").use { it.readBytes() }
@@ -483,6 +484,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                                 is AdbNotApproved -> "No se aceptó el permiso en el televisor. Inténtalo otra vez y elige \"Permitir\"."
                                 else -> "No se pudo activar el mouse: ${error.message ?: "error desconocido"}."
                             },
+                            unanswered = error is AdbNotApproved,
                         ),
                     )
                 }

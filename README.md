@@ -9,7 +9,7 @@ Convierte tu celular Android en el control de televisores y cajas con **Android 
 <img src="docs/play/captura-5.png" width="24%" alt="Abrir apps">
 </p>
 
-**[Manual en PDF](docs/Manual-ControlTV.pdf)** · Videos: [anuncio](videos/ControlTV-anuncio.mp4), [voz](videos/ControlTV-voz.mp4), [tutorial](videos/ControlTV-tutorial.mp4)
+**[Manual en PDF](docs/Manual-ControlTV.pdf)** · [Guía de infrarrojo](docs/Guia-Infrarrojo.pdf) · Videos: [anuncio](videos/ControlTV-anuncio.mp4), [voz](videos/ControlTV-voz.mp4), [tutorial](videos/ControlTV-tutorial.mp4), [infrarrojo](videos/ControlTV-infrarrojo.mp4)
 
 ## Por qué existe
 
@@ -22,7 +22,7 @@ Mi mujer quería manejar la tele desde el celular y luchaba con aplicaciones lle
 - Escribe o dicta desde el celular.
 - Habla por el micrófono del celular para buscar en YouTube o usar el asistente del televisor, si el televisor lo admite.
 - Abre YouTube, Netflix, Prime Video y Disney+.
-- **En prueba:** maneja televisores sin Wi-Fi por infrarrojo, si el celular tiene emisor. Trae códigos de 633 marcas y ayuda a encontrar el correcto.
+- Maneja televisores sin Wi-Fi por infrarrojo, si el celular tiene emisor. Trae códigos de 633 marcas, ayuda a encontrar el correcto y permite arreglar un solo botón. Comprobado en un LG y un Riviera; en un Blaupunkt todavía no se encontró el código.
 - Trae su manual, con cada gesto animado.
 
 ## Cómo se usa
