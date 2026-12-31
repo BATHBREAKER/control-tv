@@ -84,4 +84,4 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [x] LG (webOS) por Wi-Fi: botones, volumen, mouse, texto y apps (TV simulado, `FakeSmartTvs`)
 - [x] Samsung (Tizen, 2016 o posterior) por Wi-Fi: botones, texto y apps (TV simulado, `FakeSmartTvs`)
 - [ ] Comprobar LG y Samsung en televisores reales antes de anunciarlos
-- [ ] Infrarrojo, para celulares con emisor y televisores sin Wi-Fi. Códigos: Flipper-IRDB (CC0)
+- [ ] Infrarrojo, solo para televisores y en celulares con emisor. Diseño en `docs/superpowers/specs/2026-12-30-infrarrojo-tv-design.md`
