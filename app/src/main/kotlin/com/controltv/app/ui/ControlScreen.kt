@@ -104,7 +104,7 @@ private val arrows = listOf(Key.UP, Key.DOWN, Key.LEFT, Key.RIGHT)
                 Tab.REMOTE -> RemotePad(ui, screen.tv.brand, model)
                 Tab.TOUCH -> TouchTab(ui, screen.tv.brand, model) { setup = true }
                 Tab.TYPE -> TypeTab(ui, screen.tv.brand, model) { setup = true }
-                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand, onRetry = if (infrared) ({ model.ir.start(screen.tv.pin.ifEmpty { null }, screen.tv) }) else null)
+                Tab.HELP -> Manual(if (screen.tv.brand == Brand.ANDROID) ({ setup = true }) else null, screen.tv.brand, onRetry = if (infrared) ({ model.ir.start(screen.tv.pin.ifEmpty { null }, screen.tv) }) else null, onFix = if (infrared) ({ model.irFix.start(screen.tv) }) else null)
             }
         } }
         HorizontalDivider(color = Silver)

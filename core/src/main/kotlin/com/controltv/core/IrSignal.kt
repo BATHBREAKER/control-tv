@@ -8,6 +8,8 @@ class IrSignal private constructor(val text: String) {
     override fun equals(other: Any?) = other is IrSignal && other.text == text
     override fun hashCode() = text.hashCode()
     override fun toString() = text
+    /** Protocolo y dirección, iguales en todos los botones de un control; null en las señales crudas. */
+    val device get() = if (text.startsWith("RAW")) null else text.substringBeforeLast(' ')
 
     /** [toggle] se alterna en cada pulsación nueva: sin eso, RC5 y RC6 toman dos toques como uno. */
     fun wave(toggle: Boolean = false): Wave {

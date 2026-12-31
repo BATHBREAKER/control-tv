@@ -95,7 +95,7 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
     }
 
     private companion object {
-        val STEPS = listOf("VOLUME_UP", "MUTE", "MENU", "DOWN", "POWER")
+        val STEPS = listOf("VOLUME_UP", "MUTE", "MENU", "DOWN", "OK", "POWER")
         const val FIRST_TRIES = 150
         const val LATER_TRIES = 8
     }

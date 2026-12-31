@@ -83,6 +83,8 @@ sealed interface Screen {
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
         val untried: Int = 0,
     ) : Screen
+    /** Arreglar un botón. [button] null: falta elegirlo; [total] null: buscando señales. */
+    data class IrFix(val tv: Tv, val button: String? = null, val index: Int = 0, val total: Int? = null, val sent: Boolean = false) : Screen
 }
 
 data class UiState(
@@ -139,6 +141,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val infrared = Infrared(app)
     private val irWaiting = AtomicInteger()
     val ir = IrFlow(app, viewModelScope, state, infrared, sendOrder, ::open)
+    val irFix = IrFix(viewModelScope, state, infrared, sendOrder, ::open)
 
     init {
         val tvs = saved.all()
@@ -153,6 +156,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             is Screen.Tvs -> search()
             // LG y Samsung: al salir se dejó de esperar el permiso; al volver se pide otra vez.
             is Screen.Pair -> if (screen.step == PairStep.APPROVE) startPairing(screen.tv)
+            is Screen.IrFix -> linkInfrared(screen.tv)
             is Screen.IrBrands, is Screen.IrTest -> {}
         }
     }

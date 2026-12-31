@@ -102,3 +102,10 @@ Visto en un Blaupunkt con Google TV (Android 11, placa Realtek), leyendo por adb
 - El receptor (`/dev/input/event0`) anuncia `MSC_SCAN`: con `getevent -l` y el control original debería verse el código de cada botón. Falta probarlo.
 - El banco trae un control KTC (NEC, dirección 0x20) y dos Blaupunkt. La señal de subir volumen de KTC es la 112 de las comunes en la 1.4.0, así que quien probó las 150 ya la envió.
 - De 814 señales distintas para subir volumen, la 1.4.0 solo ofrecía 150. Desde la 1.4.1 se puede seguir con el resto (desde la 1.4.2, saltando las 150), y los 69 controles que no traen ese botón se prueban con otro.
+
+## Riviera real y botones sueltos (2026-12-30)
+
+- Un Riviera real obedeció la señal 26 de su lista (NEC, dirección 0x40, volumen 0x1A). Funcionó todo menos OK.
+- Más de 30 controles del banco comparten esa señal y coinciden en volumen, silencio y encendido, pero traen códigos distintos para OK, menú, flechas y atrás.
+- Desde la 1.5.0 la búsqueda pregunta también por OK, y en Ayuda está «Arreglar un botón»: prueba las otras señales de la misma familia y cambia solo ese botón. Para ese control hay 19 señales de OK.
+- Falta anotar qué código de OK sirve en ese Riviera, para ponerlo primero.

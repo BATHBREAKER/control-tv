@@ -25,6 +25,25 @@ class IrBook private constructor(private val brands: Map<String, List<Candidate>
             brands.filterKeys { it !in near }.values.flatten().map { Candidate(it.remote, it.weight, near.size, it.brand) }
     }
 
+    /**
+     * Otras señales para un [button] que falla en [remote]: las de controles que coinciden con él en otros botones o que hablan
+     * con el mismo aparato (protocolo y dirección). Primero las de los más parecidos; al final, las que [remote] ya usa para otra cosa.
+     */
+    fun alternatives(remote: IrRemote, button: String): List<IrSignal> {
+        val now = remote.buttons[button]
+        val others = remote.buttons.filterKeys { it != button }
+        val used = others.values.toSet()
+        val device = others.values.mapNotNull { it.device }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        class Found(val signal: IrSignal, val alike: Int, val from: Candidate)
+        return brands.values.flatten().mapNotNull { from ->
+            val signal = from.remote.buttons[button] ?: return@mapNotNull null
+            val alike = others.count { (name, its) -> from.remote.buttons[name] == its }
+            Found(signal, alike, from).takeIf { signal != now && (alike >= 2 || device != null && signal.device == device) }
+        }.groupBy { it.signal }.entries.sortedWith(
+            compareBy<Map.Entry<IrSignal, List<Found>>> { it.key in used }.thenByDescending { e -> e.value.maxOf { it.alike } }.thenByDescending { e -> e.value.sumOf { it.from.weight } },
+        ).map { it.key }
+    }
+
     /** Si [brand] no tiene códigos propios, las marcas por las que se empieza. */
     fun startsWith(brand: String): List<String>? = if (brand in brands) null else relatives[brand]
 

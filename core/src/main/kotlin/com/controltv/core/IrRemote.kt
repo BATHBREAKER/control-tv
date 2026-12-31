@@ -8,6 +8,7 @@ class IrRemote(val buttons: Map<String, IrSignal>) {
     /** Lo que se puede pulsar en pantalla. */
     val available: Set<String> = buttons.keys + (if ("PLAY" in buttons || "PAUSE" in buttons) setOf(Key.PLAY_PAUSE.name) else emptySet())
 
+    fun with(button: String, signal: IrSignal) = IrRemote(buttons + (button to signal))
     fun save() = buttons.entries.joinToString(";") { "${it.key}=${it.value}" }
 
     companion object {

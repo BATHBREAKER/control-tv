@@ -114,8 +114,8 @@ private val infraredTopics = listOf(
     ), note = "El televisor recibe la señal pero no contesta: la app no puede saber si obedeció ni mostrar el volumen. Por infrarrojo no hay mouse, teclado ni voz."),
     Topic("Algo no funciona", "Soluciones rápidas", Icons.Outlined.Build, listOf(
         "**No obedece:** acércate y apunta a la parte de abajo del televisor. Quita la funda si tapa el borde del celular.",
-        "**Falla solo un botón:** toca «Probar otro control», aquí en Ayuda.",
-        "**Falta un botón:** ese control no lo trae. Prueba otro.",
+        "**Falla solo un botón:** toca «Arreglar un botón», aquí en Ayuda. Los demás no cambian.",
+        "**Falta un botón:** búscalo también en «Arreglar un botón».",
         "**Responden dos televisores:** son de la misma marca. Apunta más de cerca o tapa el sensor de uno.",
     )),
 )
@@ -158,7 +158,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
 }
 
 /** Manual de la app. [onSetup] abre la guía del mouse; es null si todavía no hay un televisor conectado. */
-@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null) {
+@Composable fun Manual(onSetup: (() -> Unit)?, brand: Brand = Brand.ANDROID, onClose: (() -> Unit)? = null, onRetry: (() -> Unit)? = null, onFix: (() -> Unit)? = null) {
     var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
     val topics = remember(brand) { topicsFor(brand) }
     val topic = chosen?.let(topics::getOrNull)
@@ -169,6 +169,7 @@ private fun topicsFor(brand: Brand): List<Topic> {
             if (topic == null) {
                 Header("Cómo funciona", "Manual", onClose)
                 topics.forEachIndexed { i, it -> TopicRow(it) { chosen = i } }
+                if (onFix != null) SoftButton("Arreglar un botón", Icons.Outlined.Build, onClick = onFix)
                 if (onRetry != null) SoftButton("Probar otro control", Icons.Outlined.Autorenew, onClick = onRetry)
             } else {
                 Header(topic.title, topic.detail) { chosen = null }

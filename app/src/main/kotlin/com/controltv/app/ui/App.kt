@@ -66,6 +66,7 @@ import kotlinx.coroutines.delay
                 is Screen.Control -> ControlScreen(ui, screen, model)
                 is Screen.IrBrands -> IrBrandsScreen(screen, model)
                 is Screen.IrTest -> IrTestScreen(screen, model)
+                is Screen.IrFix -> IrFixScreen(screen, model)
             }
         }
     }

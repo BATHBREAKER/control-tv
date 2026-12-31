@@ -192,6 +192,33 @@ class IrTest {
         assertEquals(1, book.candidates("Otra").size)
     }
 
+    /** Arreglar un botón: las señales de los controles más parecidos primero, y nunca la que ya falló ni las de otro aparato. */
+    @Test fun findsOtherSignalsForOneButton() {
+        fun other(code: Long) = IrSignal.of("NEC", 9, code)!!
+        val text = IrBook.write(mapOf(
+            "A" to listOf(remote("VOLUME_UP" to 1, "MUTE" to 2, "OK" to 3)),
+            "B" to listOf(remote("VOLUME_UP" to 1, "OK" to 5), remote("VOLUME_UP" to 1, "OK" to 5)),
+            "C" to listOf(remote("VOLUME_UP" to 1, "MUTE" to 2, "OK" to 6)),
+            "D" to listOf(remote("OK" to 2)),
+            "E" to listOf(IrRemote(mapOf("VOLUME_UP" to other(1), "OK" to other(7)))),
+            "F" to listOf(IrRemote(remote("VOLUME_UP" to 1, "MUTE" to 2).buttons + ("OK" to other(8)))),
+        ))
+        val book = IrBook.read(ByteArrayInputStream(ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(text.toByteArray()) } }.toByteArray()))
+        val mine = remote("VOLUME_UP" to 1, "MUTE" to 2, "OK" to 3)
+        assertEquals(listOf("NEC 1 6", "NEC 9 8", "NEC 1 5", "NEC 1 2"), book.alternatives(mine, "OK").map { it.text })
+        assertEquals(emptyList<IrSignal>(), book.alternatives(mine, "HOME"))
+        val fixed = IrRemote.load(mine.with("OK", IrSignal.parse("NEC 1 6")!!).save())
+        assertEquals("NEC 1 6", fixed.buttons["OK"]!!.text); assertEquals("NEC 1 1", fixed.buttons["VOLUME_UP"]!!.text)
+    }
+
+    @Test fun asksForOkWhenRemotesDiffer() {
+        val finder = IrFinder(listOf(candidate(remote("VOLUME_UP" to 1, "OK" to 2), 2), candidate(remote("VOLUME_UP" to 1, "OK" to 3))))
+        finder.yes()
+        assertEquals("OK", finder.button)
+        finder.no(); finder.yes()
+        assertTrue(finder.found); assertEquals("NEC 1 3", finder.result().buttons["OK"]!!.text)
+    }
+
     @Test fun tvSendsWhatTheRemoteHas() {
         val sent = mutableListOf<Wave>()
         val remote = remote("PLAY" to 1, "PAUSE" to 2, "OK" to 3, "7" to 4, "NETFLIX" to 5)

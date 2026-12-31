@@ -80,6 +80,7 @@ private val questions = mapOf(
     "MUTE" to Question("Silenciar", "¿Se quedó sin sonido?"),
     "MENU" to Question("Menú", "¿Se abrió un menú?"),
     "DOWN" to Question("Flecha abajo", "¿La selección se movió hacia abajo?"),
+    "OK" to Question("OK (aceptar)", "¿Aceptó la opción elegida?"),
     "POWER" to Question("Apagar", "¿Se apagó el televisor?"),
 )
 
@@ -105,7 +106,7 @@ private val questions = mapOf(
                 var name by rememberSaveable { mutableStateOf(screen.replacing?.name ?: screen.brand ?: "Televisor") }
                 Text("Este control tiene ${screen.buttons} botones para tu televisor.", style = MaterialTheme.typography.bodyLarge)
                 if (screen.replacing == null) OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(24.dp), label = { Text("Nombre, por ejemplo «Sala»") })
-                Tip("Si algún botón no hace nada, en Ayuda puedes probar otro control.")
+                Tip("Si algún botón no hace nada, ve a Ayuda y toca «Arreglar un botón».")
                 MainButton("Guardar", Icons.Outlined.Check) { model.ir.save(name) }
             }
         }
@@ -123,6 +124,7 @@ private val questions = mapOf(
         Text("Enciende el televisor, ponle algo de sonido y apúntale con el borde de arriba del celular, a uno o dos metros.", style = MaterialTheme.typography.bodyLarge)
     }
     if (screen.button == "DOWN") Text("Deja abierto un menú en el televisor para ver si se mueve.", style = MaterialTheme.typography.bodyLarge)
+    if (screen.button == "OK") Text("En un menú del televisor, elige una opción que se abra al aceptar.", style = MaterialTheme.typography.bodyLarge)
     Text("${question.action}: señal ${screen.index + 1} de ${screen.total}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, color = Deep)
     if (screen.auto) {
         LinearProgressIndicator({ (screen.index + 1f) / screen.total }, Modifier.fillMaxWidth(), Turquoise, Mist)
