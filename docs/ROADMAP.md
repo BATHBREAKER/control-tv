@@ -107,6 +107,7 @@ Diseño en `docs/superpowers/specs/2026-12-30-lg-samsung-design.md` y plan en `d
 - [x] Correrla en el Blaupunkt 32TBKGHD: apareció `NECext 404 ea15` (dirección 0404), que no está en el banco. Obedece flechas, Inicio y números por infrarrojo
 - [x] 1.8.1: completar un control a medias aunque la tele se apague en la búsqueda, y compartirlo como archivo `.ir`
 - [x] 1.8.2: oír también el volumen y el silencio en los televisores que no anuncian esas teclas (KTC), y tomar el engranaje de Google TV como «menú»
+- [x] 1.8.3: saber qué señal movió el volumen por la hora que anota el televisor, aunque avise tarde
 - [ ] Completar sus botones y agregar el control al banco como KTC y Blaupunkt
 - [x] ADB: un comando que contestaba y cerraba al instante se tomaba como fallo
 

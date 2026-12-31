@@ -106,6 +106,11 @@ object FakeTv {
                     if (service.startsWith("shell:getevent -i")) { send("WRTE", from, from, "  name:     \"IR_KTCIR\"\n".toByteArray()); send("CLSE", from, from) }
                     if (service.startsWith("shell:cat")) { send("WRTE", from, from, "key 115 VOLUME_UP\n".toByteArray()); send("CLSE", from, from) }
                     if (service == "shell:getevent\u0000") tail(File(folder, "teclas"), from)
+                    if (service.startsWith("shell:date")) {
+                        val now = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm:ss:SSS"))
+                        send("WRTE", from, from, "$now\n".toByteArray()); send("CLSE", from, from)
+                    }
+                    if (service.startsWith("shell:dumpsys audio")) { File(folder, "volumen").readBytes().takeIf { it.isNotEmpty() }?.let { send("WRTE", from, from, it) }; send("CLSE", from, from) }
                     // Lo mismo con el historial del volumen, en `<carpeta>/volumen`.
                     if (service.startsWith("shell:last()")) tail(File(folder, "volumen"), from)
                     if (service.startsWith("shell:wc")) { send("WRTE", from, from, "0".toByteArray()); send("CLSE", from, from) }
