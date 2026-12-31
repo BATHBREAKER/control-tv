@@ -133,6 +133,7 @@ private val questions = mapOf(
     if (!screen.sent) {
         MainButton("Enviar «${question.action}»", Icons.AutoMirrored.Outlined.Send) { model.ir.send() }
         if (!screen.matched && screen.total > 5) SoftButton("Probar todas sin tocar nada", Icons.Outlined.Autorenew) { model.ir.tryAlone() }
+        if (screen.untried > 0) SoftButton("Ya probé estas: ir a las otras ${screen.untried}", Icons.Outlined.Search, outlined = true) { model.ir.more() }
     } else {
         Text(question.ask, style = MaterialTheme.typography.headlineSmall)
         MainButton("Sí", Icons.Outlined.Check) { model.ir.yes() }

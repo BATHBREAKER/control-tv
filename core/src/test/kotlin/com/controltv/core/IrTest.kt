@@ -133,7 +133,7 @@ class IrTest {
     /** Al terminar las más probables se puede seguir con el resto, sin repetir. */
     @Test fun goesOnWithTheSignalsLeft() {
         val finder = IrFinder((1..200).map { candidate(remote("VOLUME_UP" to it)) })
-        assertEquals(150, finder.options.size); assertEquals(0, finder.untried)
+        assertEquals(150, finder.options.size); assertEquals(50, finder.untried)
         while (finder.no()) Unit
         assertTrue(finder.exhausted); assertEquals(50, finder.untried)
         val last = finder.code()
@@ -141,6 +141,17 @@ class IrTest {
         assertFalse(finder.exhausted); assertEquals(150, finder.index); assertEquals(200, finder.options.size); assertNotEquals(last, finder.code())
         while (finder.no()) Unit
         assertTrue(finder.exhausted); assertEquals(0, finder.untried)
+    }
+
+    /** Quien ya probó las primeras puede saltarlas. */
+    @Test fun canJumpToTheSignalsLeft() {
+        val finder = IrFinder((1..200).map { candidate(remote("VOLUME_UP" to it, "POWER" to it)) })
+        finder.more()
+        assertEquals(150, finder.index); assertEquals(0, finder.untried); assertFalse(finder.exhausted)
+        finder.more(); assertEquals(150, finder.index)
+        finder.previous(); assertEquals(149, finder.index)
+        finder.yes()
+        assertTrue(finder.found); assertEquals(0, finder.untried)
     }
 
     /** Un control sin «subir volumen» se prueba por otro botón. */

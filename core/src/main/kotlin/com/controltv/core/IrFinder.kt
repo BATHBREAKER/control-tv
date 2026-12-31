@@ -21,8 +21,8 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
     var matched = false; private set
     val found get() = button == null && matched
     val exhausted get() = !matched && (button == null || paused)
-    /** Las que faltan por probar cuando ninguna de las más probables sirvió. */
-    val untried get() = if (paused) all.size - options.size else 0
+    /** Las menos probables, que solo se prueban si la persona lo pide con [more]. */
+    val untried get() = if (matched) 0 else all.size - options.size
 
     init { advance() }
 
@@ -40,6 +40,7 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
             }
         }
         button = null
+        all = emptyList()
         options = emptyList()
         index = 0
     }
@@ -72,9 +73,9 @@ class IrFinder(candidates: List<IrBook.Candidate>) {
         return false
     }
 
-    /** Sigue con las señales que faltaban. */
+    /** Pasa a las señales que faltaban, aunque no se hayan probado todas las primeras. */
     fun more() {
-        if (!paused) return
+        if (untried == 0) return
         paused = false
         index = options.size
         options = all

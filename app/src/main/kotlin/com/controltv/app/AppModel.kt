@@ -77,7 +77,7 @@ sealed interface Screen {
     data class Control(val tv: Tv, val link: Link) : Screen
     /** Marcas con control infrarrojo; null mientras se leen. */
     data class IrBrands(val names: List<String>? = null) : Screen
-    /** Prueba de señales. [sent]: ya se envió la actual y falta saber si funcionó. [startsWith]: marcas por las que se empieza si [brand] no tiene códigos. [untried]: señales que quedan si ninguna sirvió. */
+    /** Prueba de señales. [sent]: ya se envió la actual y falta saber si funcionó. [startsWith]: marcas por las que se empieza si [brand] no tiene códigos. [untried]: señales menos comunes que faltan. */
     data class IrTest(
         val brand: String?, val replacing: Tv?, val startsWith: List<String>?, val step: IrStep = IrStep.LOADING, val button: String? = null,
         val index: Int = 0, val total: Int = 0, val sent: Boolean = false, val matched: Boolean = false, val auto: Boolean = false, val buttons: Int = 0,
